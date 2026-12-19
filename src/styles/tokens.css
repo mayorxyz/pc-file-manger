@@ -1,0 +1,158 @@
+:root {
+  /* Palette — Light theme (warm neutral) */
+  --bg-canvas: #F4F4F2;
+  --bg-surface: #FFFFFF;
+  --bg-surface-subtle: #FAFAF8;
+  --bg-surface-hover: #EFEFEB;
+  --bg-surface-active: #E8E8E3;
+  --bg-titlebar: #ECECE8;
+  --bg-overlay: rgba(20, 20, 20, 0.32);
+
+  --border-hairline: #E6E6E2;
+  --border-strong: #D1D1CA;
+  --border-focus: #141414;
+
+  --text-primary: #141414;
+  --text-secondary: #6B6B66;
+  --text-tertiary: #A3A39D;
+  --text-inverse: #FFFFFF;
+
+  --accent-primary: #141414;
+  --accent-primary-hover: #2C2C2A;
+  --accent-soft: #EBEBE6;
+
+  /* Semantic status & series colors (muted, calm) */
+  --status-good: #1F7A4D;
+  --status-good-bg: #EBF5EF;
+  --status-good-border: #C6E3D2;
+
+  --status-warn: #A36312;
+  --status-warn-bg: #FDF4E6;
+  --status-warn-border: #F0D9B0;
+
+  --status-crit: #B33A3A;
+  --status-crit-bg: #FBEDED;
+  --status-crit-border: #EDC9C9;
+
+  --status-idle: #6B6B66;
+  --status-idle-bg: #EFEFEB;
+  --status-idle-border: #DCDCD6;
+
+  --series-1: #141414;
+  --series-2: #6B6B66;
+  --series-3: #B5B5AE;
+  --series-4: #DCDCD6;
+  --series-good: #2E8B57;
+  --series-warn: #C27B1A;
+  --series-crit: #C24545;
+
+  /* Typography */
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Radius */
+  --radius-card: 10px;
+  --radius-control: 8px;
+  --radius-sm: 6px;
+  --radius-pill: 9999px;
+
+  /* Shadows — strictly on floating elements */
+  --shadow-popover: 0 8px 24px -4px rgba(20, 20, 20, 0.10), 0 2px 6px -1px rgba(20, 20, 20, 0.05);
+  --shadow-modal: 0 20px 48px -12px rgba(20, 20, 20, 0.18), 0 4px 12px -2px rgba(20, 20, 20, 0.06);
+
+  /* Layout & Density */
+  --sidebar-width: 240px;
+  --sidebar-rail-width: 64px;
+  --titlebar-height: 36px;
+  --topbar-height: 52px;
+  --row-height: 44px;
+  --sidebar-item-height: 36px;
+  --content-max-width: 1440px;
+  --font-scale: 1;
+}
+
+.dark {
+  --bg-canvas: #0E0E0F;
+  --bg-surface: #161617;
+  --bg-surface-subtle: #1B1B1D;
+  --bg-surface-hover: #212124;
+  --bg-surface-active: #29292D;
+  --bg-titlebar: #121214;
+  --bg-overlay: rgba(0, 0, 0, 0.62);
+
+  --border-hairline: #26262A;
+  --border-strong: #3A3A40;
+  --border-focus: #EDEDEB;
+
+  --text-primary: #F2F2EF;
+  --text-secondary: #9A9A95;
+  --text-tertiary: #666662;
+  --text-inverse: #141414;
+
+  --accent-primary: #F2F2EF;
+  --accent-primary-hover: #DDDDD8;
+  --accent-soft: #26262A;
+
+  --status-good: #4CC38A;
+  --status-good-bg: rgba(76, 195, 138, 0.12);
+  --status-good-border: rgba(76, 195, 138, 0.25);
+
+  --status-warn: #E5A03E;
+  --status-warn-bg: rgba(229, 160, 62, 0.12);
+  --status-warn-border: rgba(229, 160, 62, 0.25);
+
+  --status-crit: #E56464;
+  --status-crit-bg: rgba(229, 100, 100, 0.12);
+  --status-crit-border: rgba(229, 100, 100, 0.25);
+
+  --status-idle: #9A9A95;
+  --status-idle-bg: rgba(154, 154, 149, 0.12);
+  --status-idle-border: rgba(154, 154, 149, 0.22);
+
+  --series-1: #F2F2EF;
+  --series-2: #8C8C87;
+  --series-3: #4E4E52;
+  --series-4: #2E2E33;
+  --series-good: #4CC38A;
+  --series-warn: #E5A03E;
+  --series-crit: #E56464;
+
+  --shadow-popover: 0 12px 32px -4px rgba(0, 0, 0, 0.55), 0 0 0 1px #2E2E33;
+  --shadow-modal: 0 24px 56px -12px rgba(0, 0, 0, 0.72), 0 0 0 1px #2E2E33;
+}
+
+/* Neutral accent options (strictly restrained) */
+[data-accent='graphite'] {
+  --accent-primary: #1F2328;
+  --accent-primary-hover: #32383F;
+}
+.dark[data-accent='graphite'] {
+  --accent-primary: #E6EDF3;
+  --accent-primary-hover: #CDD9E5;
+}
+[data-accent='slate'] {
+  --accent-primary: #2B3440;
+  --accent-primary-hover: #3E4A59;
+}
+.dark[data-accent='slate'] {
+  --accent-primary: #DCE3EC;
+  --accent-primary-hover: #C2CDD9;
+}
+[data-accent='stone'] {
+  --accent-primary: #2E2C28;
+  --accent-primary-hover: #423F3A;
+}
+.dark[data-accent='stone'] {
+  --accent-primary: #E8E5DF;
+  --accent-primary-hover: #D4D0C8;
+}
+
+/* Density modes */
+[data-density='compact'] {
+  --row-height: 36px;
+  --sidebar-item-height: 32px;
+}
+[data-density='comfortable'] {
+  --row-height: 48px;
+  --sidebar-item-height: 40px;
+}

@@ -1,11 +1,23 @@
-<div align="center">
+# DiskPilot Front End
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+Calm, precise Windows desktop utility UI built with React, TypeScript, Vite, Tailwind CSS, React Router, Zustand, and `@tanstack/react-virtual`.
 
-  <h1>Built with AI Studio</h2>
+No backend or real OS operations are executed in this build. All data lives under `src/mock/` and is accessed exclusively through async functions in `src/api/` so you can swap in Tauri 2 `invoke` calls without modifying UI components.
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## Keyboard Shortcuts
+- `Ctrl+K`: Open command palette
+- `Alt+Left`: Navigate back
+- `Ctrl+Shift+D`: Toggle dev state panel (Normal / Loading / Empty / Error)
+- `/__kit`: Preview design system components
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## Swapping Mocks for Tauri 2 `invoke`
+Replace each function body in `src/api/<domain>.ts` with an `invoke` call:
 
-</div>
+```ts
+import { invoke } from '@tauri-apps/api/core';
+
+export const storageApi = {
+  getDrives: () => invoke<DriveInfo[]>('get_drives'),
+  getFolderTree: () => invoke<FolderSummary>('get_folder_tree'),
+};
+```

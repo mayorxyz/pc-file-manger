@@ -1,0 +1,6 @@
+{
+  "name": "DiskPilot",
+  "description": "Calm, precise Windows desktop utility for file management, disk cleanup, task monitoring, system diagnostics, and per-app control.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

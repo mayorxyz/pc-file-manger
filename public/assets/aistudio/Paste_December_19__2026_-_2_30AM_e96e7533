@@ -1,0 +1,261 @@
+# DiskPilot: front-end build prompts
+
+Run UI-0 first, then UI-1 to UI-7 one at a time. Each prompt assumes the previous one is done. Mock data only, no backend.
+
+---
+
+## UI-0: Master prompt (project, design system, shell, routing)
+
+Build the front end only for a Windows desktop utility called DiskPilot (file manager, disk cleaner, task manager, system info, per-app control). It will later be wrapped in Tauri 2, so structure the code so real backend calls can replace mock data without touching components.
+
+Stack: React 18, TypeScript, Vite, Tailwind CSS, React Router v6 (nested routes), Zustand, lucide-react icons, Recharts only where a custom component is not practical. No backend, no network calls. All data comes from typed mock modules in `src/mock/` accessed through async functions in `src/api/` (each returns a Promise with a short artificial delay) so they can later be swapped for Tauri `invoke` calls.
+
+Folder structure:
+```
+src/
+  api/          one file per domain (storage, files, perf, apps, network, sysinfo, security, automation, settings)
+  mock/         typed mock data per domain
+  types/        shared TypeScript types
+  components/
+    layout/     AppShell, Sidebar, TopBar, Breadcrumbs, PageHeader, CommandPalette
+    ui/         Button, IconButton, Card, Pill, Toggle, Tabs, SegmentedControl, Select, Input, Checkbox, Modal, ConfirmModal, Toast, Tooltip, Skeleton, EmptyState, ProgressBar, KbdChip
+    data/       StatTile, SegmentBars, Sparkline, GaugeArc, Treemap, DataTable (sortable, virtualized), TreeTable, KeyValueList, UsageBar, LiveGraph
+  pages/        one folder per section (see route map)
+  store/        zustand stores (ui, settings, selection, toasts)
+  styles/       tokens.css, globals.css
+```
+
+### Visual direction
+Reference: a calm, precise, light-theme monitoring dashboard. Match the feel, not the layout or branding. Do not copy the reference's name, logo, wording, or exact arrangement.
+
+- Canvas: warm off-white background (#F4F4F2), cards white (#FFFFFF), 1px hairline borders (#E6E6E2), radius 10px for cards and 8px for controls, very soft shadows only on floating elements (popovers, modals, tooltips).
+- Text: near-black (#141414) primary, mid-gray (#6B6B66) secondary, light gray (#A3A39D) tertiary.
+- Fonts: Inter for UI text, JetBrains Mono for small uppercase section labels (11px, letter-spacing 0.12em), metric captions, paths, PIDs, hashes, and timestamps.
+- Section labels in mono uppercase (example: `STORAGE · LAST SCAN`). Large numerals (32–44px, medium weight, tight tracking) for headline metrics, with a small delta line underneath (green for good, red for bad, using +/- and a mono caption such as `vs last week`).
+- Status pills: small rounded pills with a dot and text. Healthy (green tint), Slow or Warning (amber tint), Critical (red tint), Paused or Idle (gray), Running (black dot on white). Define as one `Pill` component with `tone` prop.
+- Primary button: solid near-black with white text and an optional keyboard-shortcut chip on the right. Secondary: white with hairline border. Ghost: text only. Danger: red text on white with red border on hover.
+- Charts: use segmented/dotted vertical bars (stacks of small rectangles) for time series, thin sparklines inside table rows, a half-circle gauge with tick marks for live values, thin segmented progress bars with percentage markers. Series colors: near-black, mid-gray, one muted red for failures or warnings, one amber, one green. No gradients, no rainbow palettes.
+- Density: compact but breathable. Table rows 44px. Sidebar item 36px. 16px base gap, 24px between sections.
+- Motion: 120–160ms ease-out for hovers, popovers, tab changes; skeleton shimmer for loading; number count-up on first paint only. Respect `prefers-reduced-motion`.
+- Dark theme: implement via CSS variables (tokens.css) with a toggle in Settings. Dark canvas #0E0E0F, cards #161617, borders #26262A.
+- Windows feel: custom title bar area (drag region) at top with app name left, window controls placeholders right (minimize, maximize, close drawn as simple icons, non-functional). Minimum window 1100x700.
+
+### App shell
+- Left sidebar (240px, collapsible to 64px icon rail): app logo and name at top, then grouped sections with mono uppercase group labels, each item with icon, label, optional count badge. Bottom: a "Disk space" mini card (used/total bar for system drive, `Free: 41 GB`), Settings item, and an elevation indicator showing `Standard` or `Administrator` with a "Restart as admin" text button.
+- Top bar: breadcrumbs on the left (clickable, last segment is the page title in large text below via PageHeader), right side: global search field (Ctrl+K opens command palette), notification bell with unread dot (popover with 4 mock alerts), theme toggle, primary action button contextual per page (example: "Scan now").
+- Page container: max width 1440px, scrollable content region, sticky PageHeader with title, subtitle, tabs, and actions.
+- Command palette (Ctrl+K): searchable list of all routes and quick actions (Scan C:, Clean junk, Find duplicates, End task..., Restart to firmware), keyboard navigable.
+- Toast system bottom-right. ConfirmModal with title, body, a summary line (`12,431 files · 8.2 GB`), Cancel and a confirm button whose label states the action. Destructive confirms require typing nothing but show a "Moves to Recycle Bin" or "Permanently deletes" line.
+- Every page needs: loading skeleton, empty state, and error state components wired to mock toggles in a hidden dev panel (Ctrl+Shift+D) that can force each state.
+
+### Navigation model (important)
+Windows Settings style drill-down: Section landing page shows cards or list rows of subpages; clicking one goes to the subpage; subpages with items go to a detail page. Breadcrumbs always show the path and every segment is clickable. Browser-style Back button in the top bar (and Alt+Left). Use nested routes. Every landing page's subpage list is the same data that drives the sidebar's expanded group, so adding a route in one place updates both (single `routes.config.ts`).
+
+Landing page layout: PageHeader, then a 2- or 3-column grid of "NavCard" components (icon, title, one-line description, a live summary value on the right such as `18.4 GB reclaimable`, chevron). Below that, a "Summary" strip of 3–4 StatTiles for the section.
+
+### Route map (build all as real routes)
+```
+/                                   Home
+/storage                            Storage landing
+  /storage/drives                   Drives overview
+    /storage/drives/:driveId        Drive detail
+  /storage/analyzer                 Analyzer (tree, treemap, top files)
+  /storage/cleanup                  Cleanup landing
+    /storage/cleanup/junk           Junk categories
+      /storage/cleanup/junk/:ruleId Category detail (file list)
+    /storage/cleanup/duplicates     Duplicate groups
+      /storage/cleanup/duplicates/:groupId
+    /storage/cleanup/large          Large files
+    /storage/cleanup/old            Old and unused files
+    /storage/cleanup/dev            Developer caches (node_modules, target, venv, docker)
+    /storage/cleanup/recycle        Recycle Bin
+  /storage/forecast                 Growth and forecast
+/files                              Files landing
+  /files/explorer                   Explorer (tabs, dual pane, preview)
+  /files/search                     Search and saved searches
+  /files/collections                Tags and smart collections
+  /files/arrange                    Auto-arrange landing
+    /files/arrange/rules            Rule list
+      /files/arrange/rules/:ruleId  Rule editor
+    /files/arrange/preview          Dry run result
+    /files/arrange/history          History and undo
+  /files/transfers                  Copy queue
+  /files/phone                      PC to phone transfer (QR, PIN)
+/performance                        Performance landing (task-manager clone)
+  /performance/processes
+    /performance/processes/:pid
+  /performance/overview             Live graphs
+    /performance/overview/cpu
+    /performance/overview/memory
+    /performance/overview/disk/:diskId
+    /performance/overview/gpu
+    /performance/overview/network
+      /performance/overview/network/wifi
+      /performance/overview/network/ethernet
+    /performance/overview/battery
+  /performance/history              App history
+  /performance/startup
+  /performance/users
+  /performance/details
+  /performance/services
+    /performance/services/:name
+/apps                               Apps landing
+  /apps/installed
+    /apps/installed/:appId          App profile (tabs: Overview, Updates, Network, Background, Storage, Uninstall)
+  /apps/updates                     Update manager
+  /apps/debloat                     Debloater
+/network                            Network and data landing
+  /network/usage                    Per-app usage
+  /network/background               Background data detector
+  /network/connections              Live connections
+  /network/firewall                 App firewall rules
+  /network/bundle                   Data bundle tracker
+  /network/telemetry                Telemetry and tracking blocks
+  /network/uptime                   Connection and speed log
+/system                             System information landing
+  /system/overview                  My PC report
+  /system/firmware                  BIOS and firmware (+ Restart to firmware panel)
+  /system/cpu
+  /system/memory                    Slots diagram
+  /system/storage                   Disk health (SMART)
+  /system/battery                   Battery health and lifespan
+  /system/display                   GPU and display
+  /system/hardware-log              Hardware change log
+  /system/upgrade                   Upgrade advisor
+  /system/windows11                 Windows 11 readiness
+/security                           Security and privacy landing
+  /security/startup-audit
+  /security/permissions
+  /security/usb
+  /security/vault
+/automation                         Automation landing
+  /automation/rules
+  /automation/maintenance
+  /automation/profiles              Work, Gaming, Battery saver
+  /automation/alerts
+/reports                            Reports landing
+  /reports/actions                  Action log
+  /reports/export
+/settings                           Settings landing
+  /settings/general
+  /settings/appearance
+  /settings/safety                  Protected paths, delete mode, confirmations
+  /settings/exclusions
+  /settings/notifications
+  /settings/elevation
+  /settings/about
+```
+
+### Sidebar groups (from the route map)
+HOME: Home. STORAGE: Drives, Analyzer, Cleanup, Forecast. FILES: Explorer, Search, Collections, Auto-arrange, Transfers, Phone transfer. PERFORMANCE: Processes, Overview, App history, Startup, Users, Details, Services. APPS: Installed, Updates, Debloat. NETWORK: Usage, Background, Connections, Firewall, Data bundle, Telemetry, Uptime. SYSTEM: My PC, Firmware, CPU, Memory, Storage health, Battery, Display, Hardware log, Upgrade, Windows 11. SECURITY, AUTOMATION, REPORTS, SETTINGS. Groups are collapsible and remember state. Sidebar shows only the group landing item by default and expands the active group.
+
+### Deliverable for UI-0
+Design tokens, all `ui/` and `layout/` components, routing with every route above rendering a placeholder PageHeader plus a "Not built yet" EmptyState, working sidebar, breadcrumbs, back button, command palette, toasts, theme toggle, dev state panel, and the Home page (below). Add a `/__kit` route showing every component in every state.
+
+### Home page content
+Row 1: StatTiles (mono label, big numeral, delta): `FREE SPACE` 41 GB of 237 GB, `RECLAIMABLE` 18.4 GB, `DATA TODAY` 2.1 GB, `BATTERY HEALTH` 86%.
+Row 2 left (wide card): `STORAGE · LAST 30 DAYS` segmented bar chart of used space per day with hover tooltip, legend (Apps, Media, System, Other).
+Row 2 right: `LIVE NOW` half-circle gauge for CPU with RAM/Disk/Network rows below as label-value pairs, updating every second with mock random walk.
+Row 3 left: `LARGEST FOLDERS` table (name, path in mono, size, sparkline of 30-day growth, a small "Review" button).
+Row 3 right: `NEEDS ATTENTION` list of 3 cards (Disk C: below 20% free with Clean button; Brave updater re-enabled itself with Block button; Battery capacity dropped 2% this month with View button), "Mark all read" action.
+Row 4: Quick actions strip: Scan C:, Clean junk, Find duplicates, Restart to firmware.
+
+---
+
+## UI-1: Storage section
+Using the design system from UI-0, build every page under `/storage`.
+
+- Landing: NavCards (Drives, Analyzer, Cleanup, Forecast) with live summary values, then summary StatTiles.
+- Drives overview: card per drive (C:, D:, USB E:) with used/free segmented bar, type pill (SSD, HDD, Removable), health pill, buttons Scan, Open in Explorer. Drive detail: usage breakdown by category (bar + legend), top 10 folders table, health block (temperature, power-on hours, wear), scan history list, Scan button with a simulated progress overlay (files seen, bytes, current path in mono, Cancel).
+- Analyzer: toolbar (root path input with Browse, filters: type chips, age select, min size slider), three views via SegmentedControl: Tree (TreeTable with expandable rows, size bar per row, percent of parent), Treemap (custom squarified treemap, click to zoom, breadcrumb inside), Top files (virtualized table, 5,000 mock rows, sortable, multi-select with a sticky action bar: Move to Recycle Bin, Open location, Copy path). Right-side inspector panel for the selected item (properties, hash button, "What is using this file" mock).
+- Cleanup landing: big "Reclaimable space" summary with a stacked bar by category, Scan and Clean selected buttons.
+  - Junk: list of categories with checkbox, size, risk Pill (Safe, Review), expandable description; detail page lists files with select all, preview, and a ConfirmModal flow ending in a toast `Freed 6.2 GB`.
+  - Duplicates: group list (name, copies, wasted size), detail page with copies side by side, thumbnail for images, auto-select menu (Keep newest, Keep oldest, Keep shortest path), guard message that at least one copy remains.
+  - Large files, Old and unused files: tables with filters and bulk actions.
+  - Developer caches: project cards (path, type icon, size, last modified) with per-item Clean.
+  - Recycle Bin: table with Restore and Delete permanently, summary header.
+- Forecast: line/segmented chart of used space with projected line and "Full in about 7 weeks" callout, table of fastest-growing folders.
+
+---
+
+## UI-2: Files section
+Build every page under `/files`.
+
+- Landing with NavCards.
+- Explorer: tab strip (closable, draggable, plus button), single/dual-pane toggle, breadcrumb path bar (editable on click), toolbar (New, Cut, Copy, Paste, Rename, Delete, View mode select, Sort, Filter), left folder tree with Pinned and Drives, main file table (name with icon, modified, type, size, tags), view modes Details, List, Thumbnails, Columns. Right preview pane (image, text, properties tab, hashes tab). Status bar with item count, selection size. Right-click context menu with realistic items including "Analyze size", "Clean here", "Open in terminal", "What is locking this file".
+- Search: large search input with scope chip, filter row (type, size, date, content), results table with highlighted matches, "Save search" button, saved searches list on the left.
+- Collections: tag manager (color dots, counts), smart collection cards with rule summaries, collection detail.
+- Auto-arrange: landing explains status (3 rules active). Rules list with enable toggles, last run, files moved count. Rule editor: condition builder (rows of field, operator, value; Add condition), action block (Move to path template with token chips `{year}` `{ext}`), conflict policy select, live example output line. Preview page: dry-run table (source, destination, conflict flag), summary header, Apply and Cancel. History page: batches list with Undo buttons.
+- Transfers: copy queue cards with progress bars, speed, ETA, Pause/Resume/Cancel, verify-after-copy toggle, conflict resolution modal (table with per-file choice).
+- Phone transfer: card with QR code placeholder, 6-digit PIN, local address in mono, connected devices list, recent transfers table.
+
+---
+
+## UI-3: Performance section (task-manager clone)
+Build every page under `/performance`. This is the most data-dense area; keep it clean.
+
+- Landing with NavCards and a live summary strip (CPU, Memory, Disk, Network, GPU, Battery) of small LiveGraphs.
+- Processes: toolbar (search, group by Apps/Background/Windows, View select, Run new task button), table columns Name, Status, CPU, Memory, Disk, Network, GPU, Power usage; heat-tinted cells by intensity; expandable groups showing child processes; row context menu (End task, Suspend, Set priority, Open file location, Properties); selecting a row shows End task button. Detail page: header with icon, PID, path in mono; tabs Overview (cards), Resources (graphs), Network (connections), Files (open handles), Modules; End task and Suspend buttons.
+- Overview: left column of device tiles (CPU, Memory, Disk 0, Disk 1, Wi-Fi, GPU, Battery) each with mini live graph and key value; selected tile opens the large graph in the main panel. Separate detail routes for each (CPU: utilization graph, per-core grid, speed, processes, threads, handles, uptime, base speed, sockets, cache; Memory: composition bar, in use, available, committed, cached, slots used, speed; Disk: active time, read/write, response time, capacity, type; GPU: engines graphs, dedicated/shared memory, temperature; Network landing with Wi-Fi and Ethernet subpages showing throughput, SSID, signal bars, link speed, IPv4/IPv6, adapter name; Battery: charge, drain rate, time remaining, health, cycles, power plan).
+- App history: table per app with CPU time, network, metered network, tile updates, sortable, period select (7d, 30d), Delete history button.
+- Startup: table with Name, Publisher, Status toggle, Startup impact pill (High, Medium, Low, Not measured), boot-time summary card at top.
+- Users: table of users with sessions and resource usage, Disconnect button.
+- Details: dense table (PID, Status, User, CPU, Memory, Command line, Path), column chooser.
+- Services: table (Name, PID, Description, Status, Startup type, Group) with Start, Stop, Restart, change startup type menu; detail page with dependencies, linked process, log on/off account, recovery options.
+All live values update every second from a shared mock ticker store.
+
+---
+
+## UI-4: Apps and Network sections
+Build every page under `/apps` and `/network`.
+
+- Apps installed: table or grid (icon, name, publisher, version, size, last used, update pill, startup pill), search, sort, filters (Large, Unused 90 days, Has updater, Runs in background). App profile page with header (icon, name, version, publisher, install path in mono) and tabs: Overview (key facts, size breakdown bar: program, data, cache), Updates (current version, latest, `Auto-update` status with big toggle "Block auto-updates", list of what will be disabled: scheduled task, update service, registry policy, updater firewall rule, each with an item status and Applied/Not applied pill, a "Watch and re-block if it re-enables" toggle, history of block events), Network (usage chart, allow/block internet toggle, block on metered toggle, daily data cap input with alert action select, top destinations table), Background (run in background toggle, startup toggle, scheduled tasks list, services list), Storage (cache and data folders with Clean buttons), Uninstall (run uninstaller button, leftover scan preview).
+- Update manager: table of pending app updates with Update now, Skip, Pin version; global schedule card; metered-connection rule toggle.
+- Debloat: list of preinstalled apps with checkbox, recommended-to-remove pill, "Create restore point before changes" toggle, Remove selected and Restore removed buttons.
+- Network usage: period tabs (Today, 7d, 30d), top-apps bar table (download, upload, total, percent), Wi-Fi vs Mobile hotspot split, per-app drill down.
+- Background data detector: ranked list of apps sending data while idle or with no window, each with volume, time window, a risk Pill, and actions Block, Allow, Investigate; summary card "6 apps used 340 MB in the background today".
+- Connections: live table (process, local, remote host, remote IP, port, protocol, state, country flag), filter chips, row action Block host.
+- Firewall: rules list with app, direction, action, toggle, Add rule modal.
+- Data bundle: setup card (bundle size, start date, expiry), remaining meter, burn-rate projection (`Runs out in 2 days`), threshold action settings (alert at 80%, block heavy apps at 95%), history chart.
+- Telemetry: grouped list of known telemetry and tracking endpoints (Windows, Office, browsers, drivers) with toggles and an explanation per item; "Apply recommended" button.
+- Uptime: timeline of outages and speed dips with timestamps, speed history chart, Export for ISP button.
+
+---
+
+## UI-5: System information section
+Build every page under `/system`.
+
+- Landing: NavCards plus a "My PC" hero card (device name, model, Windows version, uptime) and Health Summary strip (Battery 86%, SSD wear 4%, RAM 16 GB, Temps normal).
+- Overview (My PC report): clean spec sheet in grouped KeyValueLists (System, Processor, Memory, Storage, Graphics, Network, Battery, Firmware), buttons Copy, Export PDF, Export TXT, Compare with another report.
+- Firmware: key facts (BIOS vendor, version, date, SMBIOS, boot mode UEFI, Secure Boot, TPM version, virtualization, fast startup), a "Restart to firmware" panel with explanation, a warning that unsaved work will be lost, a primary button "Restart to BIOS setup", secondary "Restart to boot menu", and a manufacturer key cheat sheet card (keys like F2, F10, F12, Del, Esc listed for common brands). Add a "Recommended BIOS settings" checklist card with one-line explanations.
+- CPU: model, cores, threads, clocks, cache, flags chips.
+- Memory: visual slot diagram (filled and empty DIMM slots with capacity, speed, type, manufacturer), totals, max supported, upgrade note.
+- Storage health: card per disk with SMART summary, health pill, temperature, power-on hours, data written vs rated endurance bar, projected life, expandable raw SMART attribute table.
+- Battery: health ring (design vs full capacity), cycle count, chemistry, wear trend line chart (weekly snapshots), projected replacement date, battery report summary, per-app drain table, sleep drain summary.
+- Display: GPU model, VRAM, driver date, monitors list with resolution, refresh, panel info.
+- Hardware log: timeline of detected changes (RAM added, disk replaced, driver updated) with timestamps and flags.
+- Upgrade advisor: cards (RAM: 1 free slot, max 32 GB; Storage: 1 free M.2 slot; Battery replaceable) with "Compatible parts" lists.
+- Windows 11 readiness: checklist rows (CPU, TPM, Secure Boot, RAM, Storage, Graphics) with pass/fail pills and reasons.
+
+---
+
+## UI-6: Security, Automation, Reports
+Build every page under `/security`, `/automation`, `/reports`.
+
+- Startup audit: table of persistence entries (registry run keys, scheduled tasks, services, browser extensions) with New since last scan pill, signature status pill, Disable action.
+- Permissions: apps vs camera, microphone, location with last-access time, revoke buttons.
+- USB: connected and history list, safe eject, autorun block toggle, "Fix hidden files from shortcut virus" tool card.
+- Vault: locked folder cards, create vault modal (name, password, strength meter), unlock/lock states.
+- Automation rules: rule builder list (trigger, condition, action, enabled toggle), template gallery ("Clean junk when free space under 10 GB").
+- Maintenance: weekly routine card with checklist of steps, schedule (day, time), last result summary, Run now.
+- Profiles: three large cards (Work, Gaming, Battery saver) each with a list of what it changes and Activate button; active profile highlighted; create profile modal.
+- Alerts: thresholds form (CPU, RAM, temperature, disk space, data usage) with notification method.
+- Reports/Action log: table of every action (time, operation, source, destination, size, status pill, Undo button), filter by date and operation, batch grouping.
+- Export: choose report type and format cards (PDF, CSV, HTML), Generate button with progress toast.
+
+---
+
+## UI-7: Settings and polish
+- Settings pages: General (startup with Windows, tray, language, units), Appearance (theme, density, accent choice limited to neutral tones, font size), Safety (protected paths list with lock icons that cannot be removed, delete mode radio: Recycle Bin / Permanent for junk only, confirmation level select, always dry-run toggle), Exclusions (folder list with Add), Notifications, Elevation (explanation card, Restart as administrator button, list of features that need admin), About (version, licenses, diagnostics export).
+- Polish pass: consistent empty/loading/error states on every page, keyboard navigation and focus rings, tooltips on icon buttons, ARIA labels, tab order, responsive down to 1100px, sidebar rail mode, performance check on tables with 5,000+ rows (virtualization), remove console warnings, add `README.md` explaining how to swap `src/api` mocks for Tauri `invoke` calls.
+- Do not implement real file operations, process control, or registry access anywhere in this phase.
