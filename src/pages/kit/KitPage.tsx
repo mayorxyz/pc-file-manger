@@ -17,6 +17,14 @@ import {
   Toggle,
 } from '../../components/ui';
 import { GaugeArc, LiveGraph, SegmentBars, Sparkline, StatTile } from '../../components/data';
+import { CompressModal } from '../../components/explorer/CompressExtractModals';
+import { BatchRenameModal } from '../../components/explorer/BatchRenameModal';
+import { CompareModal } from '../../components/explorer/CompareModal';
+import { ShredModal } from '../../components/explorer/ShredDialog';
+import { HexViewer, PropertiesModal } from '../../components/explorer/PropertiesAndPreview';
+import { ConflictCompareModal } from '../../components/explorer/ExtraDialogs';
+import { TerminalPane } from '../../components/explorer/TerminalPane';
+import { useVfsStore } from '../../mock/files/vfs';
 import { toast } from '../../store/toasts';
 
 export function KitPage() {
@@ -25,6 +33,17 @@ export function KitPage() {
   const [seg, setSeg] = useState<'tree' | 'map' | 'list'>('tree');
   const [tab, setTab] = useState('overview');
   const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const nodes = useVfsStore((s) => s.nodes);
+  const transfers = useVfsStore((s) => s.transfers);
+  const sampleItems = nodes.filter((n) => n.kind === 'file').slice(0, 6);
+  const [compressOpen, setCompressOpen] = useState(false);
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [shredOpen, setShredOpen] = useState(false);
+  const [propsOpen, setPropsOpen] = useState(false);
+  const [conflictOpen, setConflictOpen] = useState(false);
+  const [termOpen, setTermOpen] = useState(false);
 
   return (
     <div className="space-y-6">
@@ -135,6 +154,30 @@ export function KitPage() {
         </Card>
       </div>
 
+      <Card className="space-y-4">
+        <div className="font-mono-label">EXPLORER DIALOGS & TOOLS (UI-10)</div>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="secondary" onClick={() => setCompressOpen(true)}>Compress dialog</Button>
+          <Button size="sm" variant="secondary" onClick={() => setRenameOpen(true)}>Batch rename</Button>
+          <Button size="sm" variant="secondary" onClick={() => setCompareOpen(true)}>Compare folders / diff</Button>
+          <Button size="sm" variant="secondary" onClick={() => setShredOpen(true)}>Shred dialog</Button>
+          <Button size="sm" variant="secondary" onClick={() => setPropsOpen(true)}>Properties modal</Button>
+          <Button size="sm" variant="secondary" onClick={() => setConflictOpen(true)}>Conflict modal</Button>
+          <Button size="sm" variant={termOpen ? 'primary' : 'secondary'} onClick={() => setTermOpen((v) => !v)}>
+            {termOpen ? 'Hide terminal' : 'Show terminal'}
+          </Button>
+        </div>
+        <div className="pt-2 border-t border-[var(--border-hairline)]">
+          <div className="font-mono-label mb-2">HEX VIEWER (4 KB MOCK SLICE)</div>
+          <HexViewer name="diskpilot_sample.bin" seedBytes={42} />
+        </div>
+        {termOpen && (
+          <div className="border border-[var(--border-hairline)] rounded-[var(--radius-control)] overflow-hidden">
+            <TerminalPane open={termOpen} onClose={() => setTermOpen(false)} explorerPath="C:\\Users\\Mayor\\Documents" onNavigateExplorer={() => {}} />
+          </div>
+        )}
+      </Card>
+
       <EmptyState
         title="Sample empty state"
         description="Every view supports consistent loading, empty, and error states controlled via Ctrl+Shift+D."
@@ -152,6 +195,18 @@ export function KitPage() {
         confirmLabel="Clean 8.2 GB"
         destructive
         deleteHint="recycle"
+      />
+      <CompressModal open={compressOpen} onClose={() => setCompressOpen(false)} items={sampleItems} defaultDir="C:\\Users\\Mayor\\Downloads" />
+      <BatchRenameModal open={renameOpen} onClose={() => setRenameOpen(false)} items={sampleItems} />
+      <CompareModal open={compareOpen} onClose={() => setCompareOpen(false)} />
+      <ShredModal open={shredOpen} onClose={() => setShredOpen(false)} items={sampleItems.slice(0, 2)} />
+      <PropertiesModal open={propsOpen} onClose={() => setPropsOpen(false)} items={sampleItems.slice(0, 1)} />
+      <ConflictCompareModal
+        open={conflictOpen}
+        onClose={() => setConflictOpen(false)}
+        title="Sample conflict comparison"
+        conflicts={transfers.find((t) => t.conflicts && t.conflicts.length > 0)?.conflicts ?? []}
+        onApply={() => toast.success('Applied sample choices')}
       />
     </div>
   );

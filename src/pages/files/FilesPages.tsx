@@ -2,25 +2,28 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Folder,
-  FileText,
   Plus,
-  X,
-  Columns2,
   Search,
   Sparkles,
   Play,
   Pause,
   Tag,
+  ArrowUp,
+  ArrowDown,
+  RotateCcw,
+  FolderOpen,
+  X,
 } from 'lucide-react';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { PageStateBoundary } from '../../components/layout/DevStatePanel';
 import { SectionLanding } from '../_shared/SectionLanding';
-import { Button, Card, Input, Modal, Pill, ProgressBar, SegmentedControl, Select, Tabs, Toggle } from '../../components/ui';
-import { DataTable, KeyValueList, NavCard } from '../../components/data';
+import { Button, Card, Input, Pill, ProgressBar, Select, Toggle } from '../../components/ui';
+import { DataTable, NavCard } from '../../components/data';
+import { ConflictCompareModal } from '../../components/explorer/ExtraDialogs';
+import { useVfsStore } from '../../mock/files/vfs';
 import { filesApi } from '../../api/files';
 import { formatBytes, formatDuration } from '../../lib/format';
 import { toast } from '../../store/toasts';
-import { cn } from '../../lib/cn';
 import type {
   ArrangeBatch,
   ArrangePreviewItem,
@@ -29,8 +32,9 @@ import type {
   FileTag,
   SavedSearch,
   SmartCollection,
-  TransferJob,
 } from '../../types';
+
+export { ExplorerPage } from './ExplorerPage';
 
 export function FilesLandingPage() {
   return (
@@ -47,307 +51,6 @@ export function FilesLandingPage() {
   );
 }
 
-export function ExplorerPage() {
-  const [files, setFiles] = useState<FileEntry[]>([]);
-  const [tabs, setTabs] = useState([{ id: 't1', label: 'Documents', path: 'C:\\Users\\alex\\Documents' }, { id: 't2', label: 'Downloads', path: 'C:\\Users\\alex\\Downloads' }]);
-  const [activeTab, setActiveTab] = useState('t1');
-  const [dualPane, setDualPane] = useState(false);
-  const [viewMode, setViewMode] = useState<'details' | 'grid'>('details');
-  const [selected, setSelected] = useState<FileEntry | null>(null);
-  const [previewTab, setPreviewTab] = useState('preview');
-
-  useEffect(() => {
-    filesApi.listFiles().then((list) => {
-      setFiles(list);
-      setSelected(list.find((f) => f.previewText) ?? list[0] ?? null);
-    });
-  }, []);
-
-  const currentTab = tabs.find((t) => t.id === activeTab) ?? tabs[0];
-  const visibleFiles = files.filter((f) => f.parentPath === currentTab.path);
-  const displayFiles = visibleFiles.length > 0 ? visibleFiles : files;
-  const openInCurrentTab = (label: string, path: string) => {
-    setTabs((prev) => prev.map((t) => (t.id === activeTab ? { ...t, label, path } : t)));
-    const next = files.filter((f) => f.parentPath === path);
-    if (next.length > 0) setSelected(next[0]);
-  };
-
-  return (
-    <div className="space-y-4">
-      <PageHeader
-        kicker="FILES"
-        title="Explorer"
-        subtitle="Tabbed dual-pane browser with inline preview and lock inspection."
-        actions={
-          <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              variant={dualPane ? 'primary' : 'secondary'}
-              iconLeft={<Columns2 size={14} />}
-              onClick={() => setDualPane((d) => !d)}
-            >
-              {dualPane ? 'Dual pane' : 'Single pane'}
-            </Button>
-            <SegmentedControl
-              size="sm"
-              value={viewMode}
-              onChange={setViewMode}
-              options={[
-                { value: 'details', label: 'Details' },
-                { value: 'grid', label: 'Thumbnails' },
-              ]}
-            />
-          </div>
-        }
-      />
-      <PageStateBoundary>
-        <div className="space-y-3">
-          {/* Tab strip */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-            {tabs.map((t) => (
-              <div
-                key={t.id}
-                onClick={() => setActiveTab(t.id)}
-                className={cn(
-                  'inline-flex items-center gap-2 h-8 px-3 rounded-[var(--radius-control)] border text-xs font-medium cursor-pointer shrink-0',
-                  t.id === activeTab
-                    ? 'bg-[var(--bg-surface)] border-[var(--border-strong)] text-[var(--text-primary)]'
-                    : 'bg-[var(--bg-surface-subtle)] border-[var(--border-hairline)] text-[var(--text-secondary)]',
-                )}
-              >
-                <Folder size={13} />
-                <span>{t.label}</span>
-                {tabs.length > 1 && (
-                  <button
-                    type="button"
-                    aria-label={`Close ${t.label} tab`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      const next = tabs.filter((x) => x.id !== t.id);
-                      setTabs(next);
-                      if (activeTab === t.id) setActiveTab(next[0].id);
-                    }}
-                    className="hover:text-[var(--text-primary)] cursor-pointer"
-                  >
-                    <X size={12} />
-                  </button>
-                )}
-              </div>
-            ))}
-            <button
-              type="button"
-              aria-label="New tab"
-              onClick={() => {
-                const presets = [
-                  { label: 'Videos', path: 'C:\\Users\\alex\\Videos' },
-                  { label: 'Projects', path: 'C:\\Users\\alex\\Projects' },
-                  { label: 'Pictures', path: 'C:\\Users\\alex\\Pictures' },
-                  { label: 'Backups', path: 'D:\\Backups' },
-                ];
-                const pick = presets[tabs.length % presets.length];
-                const id = `t_${Date.now()}`;
-                setTabs((p) => [...p, { id, ...pick }]);
-                setActiveTab(id);
-              }}
-              className="h-8 w-8 rounded-[var(--radius-control)] border border-[var(--border-hairline)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] cursor-pointer shrink-0"
-            >
-              <Plus size={14} />
-            </button>
-          </div>
-
-          {/* Address + toolbar */}
-          <Card padding="sm" className="flex flex-wrap items-center justify-between gap-2">
-            <Input
-              value={currentTab.path}
-              onChange={(e) => setTabs((prev) => prev.map((t) => (t.id === activeTab ? { ...t, path: e.target.value } : t)))}
-              mono
-              className="flex-1 min-w-[220px]"
-            />
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <Button size="sm" variant="secondary" onClick={() => toast.show('New folder created (simulated)', currentTab.path)}>New</Button>
-              <Button size="sm" variant="secondary" onClick={() => toast.show('Opened terminal at path', currentTab.path)}>Terminal</Button>
-              <Button size="sm" variant="secondary" onClick={() => toast.show('Lock check', selected?.lockedBy ? `Locked by ${selected.lockedBy}` : 'No active process holds this file.')}>Lock check</Button>
-            </div>
-          </Card>
-
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-            {/* Folder tree */}
-            <Card padding="sm" className="xl:col-span-2 space-y-3">
-              <div>
-                <div className="font-mono-label px-2 mb-1">PINNED</div>
-                {[
-                  { label: 'Documents', path: 'C:\\Users\\alex\\Documents' },
-                  { label: 'Downloads', path: 'C:\\Users\\alex\\Downloads' },
-                  { label: 'Videos', path: 'C:\\Users\\alex\\Videos' },
-                  { label: 'Projects', path: 'C:\\Users\\alex\\Projects' },
-                  { label: 'Pictures', path: 'C:\\Users\\alex\\Pictures' },
-                ].map((folder) => (
-                  <button
-                    key={folder.path}
-                    type="button"
-                    onClick={() => openInCurrentTab(folder.label, folder.path)}
-                    className={cn(
-                      'w-full flex items-center gap-2 px-2 py-1.5 rounded-[6px] text-xs cursor-pointer',
-                      currentTab.path === folder.path
-                        ? 'bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-medium'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]',
-                    )}
-                  >
-                    <Folder size={13} />
-                    <span>{folder.label}</span>
-                  </button>
-                ))}
-              </div>
-              <div className="pt-2 border-t border-[var(--border-hairline)]">
-                <div className="font-mono-label px-2 mb-1">DRIVES</div>
-                {[
-                  { label: 'C:\\ Windows', path: 'C:\\Users\\alex' },
-                  { label: 'D:\\ Backups', path: 'D:\\Backups' },
-                  { label: 'E:\\ USB', path: 'E:\\USB' },
-                ].map((drive) => (
-                  <button
-                    key={drive.path}
-                    type="button"
-                    onClick={() => openInCurrentTab(drive.label, drive.path)}
-                    className={cn(
-                      'w-full flex items-center gap-2 px-2 py-1.5 rounded-[6px] text-xs font-mono cursor-pointer',
-                      currentTab.path === drive.path
-                        ? 'bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-medium'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]',
-                    )}
-                  >
-                    <span className="truncate">{drive.label}</span>
-                  </button>
-                ))}
-              </div>
-            </Card>
-
-            {/* Main file pane(s) */}
-            <div className={cn('min-w-0', dualPane ? 'xl:col-span-7 grid grid-cols-1 md:grid-cols-2 gap-3' : 'xl:col-span-7')}>
-              {viewMode === 'details' ? (
-                <DataTable
-                  rows={displayFiles}
-                  getRowId={(r) => r.id}
-                  selectedId={selected?.id}
-                  onRowClick={(r) => {
-                    if (r.isDir && selected?.id === r.id) {
-                      openInCurrentTab(r.name, r.path);
-                    } else {
-                      setSelected(r);
-                    }
-                  }}
-                  columns={[
-                    {
-                      id: 'name',
-                      header: 'Name',
-                      sortValue: (r) => r.name,
-                      cell: (r) => (
-                        <div className="flex items-center gap-2">
-                          {r.isDir ? <Folder size={14} className="text-[var(--text-secondary)] shrink-0" /> : <FileText size={14} className="text-[var(--text-tertiary)] shrink-0" />}
-                          <span className="font-medium truncate">{r.name}</span>
-                        </div>
-                      ),
-                    },
-                    { id: 'mod', header: 'Modified', cell: (r) => <span className="font-mono text-xs text-[var(--text-secondary)]">{r.modified}</span> },
-                    { id: 'size', header: 'Size', align: 'right', sortValue: (r) => r.sizeBytes, cell: (r) => <span className="font-mono text-xs">{r.isDir ? '—' : formatBytes(r.sizeBytes)}</span> },
-                  ]}
-                />
-              ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  {displayFiles.map((f) => (
-                    <Card
-                      key={f.id}
-                      interactive
-                      padding="sm"
-                      onClick={() => setSelected(f)}
-                      className={cn(selected?.id === f.id && 'border-[var(--border-strong)] bg-[var(--bg-surface-subtle)]')}
-                    >
-                      <div className="h-20 rounded-[6px] bg-[var(--bg-surface-hover)] flex items-center justify-center mb-2 text-[var(--text-secondary)]">
-                        {f.isDir ? <Folder size={26} /> : <FileText size={26} />}
-                      </div>
-                      <div className="text-xs font-medium truncate">{f.name}</div>
-                      <div className="font-mono text-[10px] text-[var(--text-tertiary)] mt-0.5">
-                        {f.isDir ? 'Folder' : formatBytes(f.sizeBytes)}
-                      </div>
-                    </Card>
-                  ))}
-                </div>
-              )}
-
-              {dualPane && (
-                <Card padding="sm" className="space-y-2">
-                  <div className="font-mono-label">SECONDARY PANE · D:\\BACKUPS</div>
-                  <div className="divide-y divide-[var(--border-hairline)] text-xs">
-                    {files.filter((f) => f.parentPath === 'D:\\Backups' || f.parentPath === 'E:\\USB').map((f) => (
-                      <div key={f.id} onClick={() => setSelected(f)} className="py-2 flex items-center justify-between gap-2 cursor-pointer hover:bg-[var(--bg-surface-hover)] px-1 rounded-[4px]">
-                        <span className="truncate">{f.name}</span>
-                        <span className="font-mono text-[var(--text-tertiary)] shrink-0">{f.isDir ? 'Dir' : formatBytes(f.sizeBytes)}</span>
-                      </div>
-                    ))}
-                  </div>
-                </Card>
-              )}
-            </div>
-
-            {/* Right preview pane */}
-            <Card className="xl:col-span-3 space-y-3">
-              <div className="font-mono-label">PREVIEW</div>
-              {selected ? (
-                <>
-                  <div className="font-medium text-sm break-all">{selected.name}</div>
-                  <Tabs
-                    activeId={previewTab}
-                    onChange={setPreviewTab}
-                    items={[
-                      { id: 'preview', label: 'Preview' },
-                      { id: 'props', label: 'Properties' },
-                      { id: 'hash', label: 'Hash' },
-                    ]}
-                  />
-                  {previewTab === 'preview' && (
-                    selected.previewText ? (
-                      <pre className="p-3 rounded-[6px] bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)] font-mono text-[11px] overflow-x-auto whitespace-pre-wrap text-[var(--text-secondary)]">
-                        {selected.previewText}
-                      </pre>
-                    ) : (
-                      <div className="py-10 text-center text-xs text-[var(--text-tertiary)]">
-                        {selected.isDir ? 'Folder summary available in Analyzer.' : `No inline text preview for .${selected.ext || 'file'}.`}
-                      </div>
-                    )
-                  )}
-                  {previewTab === 'props' && (
-                    <KeyValueList
-                      items={[
-                        { key: 'Type', value: selected.type },
-                        { key: 'Size', value: formatBytes(selected.sizeBytes), mono: true },
-                        { key: 'Modified', value: selected.modified, mono: true },
-                        { key: 'Locked by', value: selected.lockedBy ?? 'None' },
-                      ]}
-                    />
-                  )}
-                  {previewTab === 'hash' && (
-                    <div className="space-y-2">
-                      <div className="text-[11px] text-[var(--text-secondary)]">SHA-256</div>
-                      <div className="p-2.5 rounded-[6px] bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)] font-mono text-[10px] break-all">
-                        {selected.sha256 ?? 'Not computed for directory.'}
-                      </div>
-                    </div>
-                  )}
-                </>
-              ) : (
-                <p className="text-xs text-[var(--text-secondary)]">Select an item to preview.</p>
-              )}
-            </Card>
-          </div>
-          <div className="flex items-center justify-between px-3 py-2 text-[11px] font-mono text-[var(--text-tertiary)] border-t border-[var(--border-hairline)]">
-            <span>{displayFiles.length} items in {currentTab.label}</span>
-            <span>Selected: {selected ? selected.name : 'None'}</span>
-          </div>
-        </div>
-      </PageStateBoundary>
-    </div>
-  );
-}
 
 export function FileSearchPage() {
   const [query, setQuery] = useState('invoice');
@@ -754,155 +457,145 @@ export function ArrangeHistoryPage() {
 }
 
 export function TransfersPage() {
-  const [jobs, setJobs] = useState<TransferJob[]>([]);
+  const navigate = useNavigate();
+  const jobs = useVfsStore((s) => s.transfers);
+  const updateTransfer = useVfsStore((s) => s.updateTransfer);
+  const reorderTransfer = useVfsStore((s) => s.reorderTransfer);
+  const removeTransfer = useVfsStore((s) => s.removeTransfer);
+  const tickTransfers = useVfsStore((s) => s.tickTransfers);
+  const resolveTransferConflicts = useVfsStore((s) => s.resolveTransferConflicts);
   const [conflictJobId, setConflictJobId] = useState<string | null>(null);
 
   useEffect(() => {
-    filesApi.getTransfers().then(setJobs);
-  }, []);
-
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      setJobs((prev) =>
-        prev.map((job) => {
-          if (job.status !== 'Running') return job;
-          const speed = Math.max(42, Number((job.speedMBs + (Math.random() - 0.48) * 14).toFixed(1)));
-          const addedBytes = speed * 1000 * 1000;
-          const nextCopied = Math.min(job.totalBytes, job.copiedBytes + addedBytes);
-          const remainingBytes = Math.max(0, job.totalBytes - nextCopied);
-          const nextEta = remainingBytes > 0 ? Math.ceil(remainingBytes / (speed * 1000 * 1000)) : 0;
-          if (nextCopied >= job.totalBytes) {
-            return { ...job, copiedBytes: job.totalBytes, speedMBs: 0, etaSec: 0, status: 'Completed' };
-          }
-          return { ...job, copiedBytes: nextCopied, speedMBs: speed, etaSec: nextEta };
-        }),
-      );
-    }, 1000);
+    const id = window.setInterval(() => tickTransfers(), 1000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [tickTransfers]);
 
   const conflictJob = jobs.find((j) => j.id === conflictJobId) ?? null;
 
   return (
     <div className="space-y-6">
-      <PageHeader kicker="FILES" title="Transfers" subtitle="Queued copy operations with pause, resume, and checksum verification." />
+      <PageHeader kicker="FILES" title="Transfers" subtitle="Queued copy, move, and archive jobs synced live with Explorer." />
       <PageStateBoundary>
         <div className="space-y-4">
-          {jobs.map((j) => {
-            const pct = Math.round((j.copiedBytes / j.totalBytes) * 100);
-            return (
-              <Card key={j.id} className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-[14px]">{j.name}</span>
-                      <Pill tone={j.status === 'Running' ? 'running' : j.status === 'Completed' ? 'healthy' : 'idle'}>
-                        {j.status}
-                      </Pill>
-                      {j.conflicts && j.conflicts.length > 0 && (
-                        <Pill tone="warning">{j.conflicts.length} conflicts</Pill>
+          {jobs.length === 0 ? (
+            <Card className="py-12 text-center text-xs text-[var(--text-tertiary)]">No transfers in queue.</Card>
+          ) : (
+            jobs.map((j, idx) => {
+              const pct = Math.round((j.copiedBytes / Math.max(1, j.totalBytes)) * 100);
+              return (
+                <Card key={j.id} className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-[14px]">{j.name}</span>
+                        <Pill
+                          tone={
+                            j.status === 'Running'
+                              ? 'running'
+                              : j.status === 'Completed'
+                                ? 'healthy'
+                                : j.status === 'Failed'
+                                  ? 'critical'
+                                  : 'idle'
+                          }
+                        >
+                          {j.status}
+                        </Pill>
+                        {j.conflicts && j.conflicts.length > 0 && (
+                          <Pill tone="warning">{j.conflicts.length} conflict{j.conflicts.length > 1 ? 's' : ''}</Pill>
+                        )}
+                      </div>
+                      <div className="font-mono text-[11px] text-[var(--text-tertiary)] mt-0.5 truncate">
+                        {j.source} → {j.destination}
+                      </div>
+                      {j.status === 'Failed' && j.errorMessage && (
+                        <div className="text-xs text-[var(--status-crit)] mt-1">{j.errorMessage}</div>
                       )}
                     </div>
-                    <div className="font-mono text-[11px] text-[var(--text-tertiary)] mt-0.5">
-                      {j.source} → {j.destination}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Button size="sm" variant="ghost" disabled={idx === 0} onClick={() => reorderTransfer(j.id, -1)} title="Move up">
+                        <ArrowUp size={13} />
+                      </Button>
+                      <Button size="sm" variant="ghost" disabled={idx === jobs.length - 1} onClick={() => reorderTransfer(j.id, 1)} title="Move down">
+                        <ArrowDown size={13} />
+                      </Button>
+                      {j.conflicts && j.conflicts.length > 0 && (
+                        <Button size="sm" variant="secondary" onClick={() => setConflictJobId(j.id)}>
+                          Resolve conflicts
+                        </Button>
+                      )}
+                      {j.status === 'Failed' && (
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          iconLeft={<RotateCcw size={13} />}
+                          onClick={() => {
+                            updateTransfer(j.id, { status: 'Running', errorMessage: undefined, speedMBs: 88 });
+                            toast.success('Resumed transfer', j.name);
+                          }}
+                        >
+                          Retry / Resume
+                        </Button>
+                      )}
+                      {(j.status === 'Running' || j.status === 'Paused') && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          iconLeft={j.status === 'Running' ? <Pause size={13} /> : <Play size={13} />}
+                          onClick={() => updateTransfer(j.id, { status: j.status === 'Running' ? 'Paused' : 'Running' })}
+                        >
+                          {j.status === 'Running' ? 'Pause' : 'Resume'}
+                        </Button>
+                      )}
+                      <Button size="sm" variant="ghost" iconLeft={<FolderOpen size={13} />} onClick={() => navigate('/files/explorer')} title="Open destination">
+                        Open
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => { removeTransfer(j.id); toast.show('Removed job', j.name); }} title="Cancel / Remove">
+                        <X size={13} />
+                      </Button>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    {j.conflicts && j.conflicts.length > 0 && (
-                      <Button size="sm" variant="secondary" onClick={() => setConflictJobId(j.id)}>
-                        Resolve conflicts
-                      </Button>
-                    )}
-                    {j.status !== 'Completed' && (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        iconLeft={j.status === 'Running' ? <Pause size={13} /> : <Play size={13} />}
-                        onClick={() =>
-                          setJobs((prev) =>
-                            prev.map((x) =>
-                              x.id === j.id ? { ...x, status: x.status === 'Running' ? 'Paused' : 'Running' } : x,
-                            ),
-                          )
-                        }
-                      >
-                        {j.status === 'Running' ? 'Pause' : 'Resume'}
-                      </Button>
-                    )}
-                  </div>
-                </div>
-                <ProgressBar value={pct} tone={j.status === 'Completed' ? 'good' : 'default'} />
-                <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-[var(--text-secondary)]">
-                  <span>{formatBytes(j.copiedBytes)} / {formatBytes(j.totalBytes)} ({pct}%)</span>
-                  <div className="flex items-center gap-4">
-                    <span className="inline-flex items-center gap-2 font-sans text-xs">
-                      <span>Verify checksum</span>
-                      <Toggle
-                        size="sm"
-                        checked={j.verifyAfterCopy}
-                        onChange={(v) => setJobs((prev) => prev.map((x) => (x.id === j.id ? { ...x, verifyAfterCopy: v } : x)))}
-                      />
+                  <ProgressBar
+                    value={pct}
+                    tone={j.status === 'Completed' ? 'good' : j.status === 'Failed' ? 'crit' : 'default'}
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-[var(--text-secondary)]">
+                    <span>
+                      {formatBytes(j.copiedBytes)} / {formatBytes(j.totalBytes)} ({pct}%) · {j.filesDone}/{j.filesTotal} files · {j.currentFile}
                     </span>
-                    {j.status === 'Running' && <span>{j.speedMBs} MB/s · ETA {formatDuration(j.etaSec)}</span>}
+                    <div className="flex items-center gap-4">
+                      <span className="inline-flex items-center gap-2 font-sans text-xs">
+                        <span>Verify after copy</span>
+                        <Toggle
+                          size="sm"
+                          checked={j.verifyAfterCopy}
+                          onChange={(v) => updateTransfer(j.id, { verifyAfterCopy: v })}
+                        />
+                      </span>
+                      {j.status === 'Running' && <span>{j.speedMBs} MB/s · ETA {formatDuration(j.etaSec)}</span>}
+                    </div>
                   </div>
-                </div>
-              </Card>
-            );
-          })}
+                </Card>
+              );
+            })
+          )}
         </div>
       </PageStateBoundary>
-      <Modal
+
+      <ConflictCompareModal
         open={conflictJob !== null}
         onClose={() => setConflictJobId(null)}
-        title="Resolve transfer conflicts"
-        subtitle={conflictJob?.name}
-        size="lg"
-        footer={
-          <>
-            <Button variant="secondary" onClick={() => setConflictJobId(null)}>Cancel</Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                setJobs((prev) => prev.map((x) => (x.id === conflictJob?.id ? { ...x, conflicts: [] } : x)));
-                setConflictJobId(null);
-                toast.success('Conflict decisions applied');
-              }}
-            >
-              Apply choices
-            </Button>
-          </>
-        }
-      >
-        <div className="divide-y divide-[var(--border-hairline)]">
-          {conflictJob?.conflicts?.map((cf) => (
-            <div key={cf.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="font-mono text-xs font-medium">{cf.fileName}</div>
-                <div className="font-mono text-[10px] text-[var(--text-tertiary)]">
-                  Src {cf.sourceDate} · Dst {cf.destDate}
-                </div>
-              </div>
-              <Select
-                value={cf.resolution}
-                onChange={(e) => {
-                  const res = e.target.value as 'replace' | 'skip' | 'keep_both';
-                  setJobs((prev) =>
-                    prev.map((j) =>
-                      j.id === conflictJob.id
-                        ? { ...j, conflicts: j.conflicts?.map((item) => (item.id === cf.id ? { ...item, resolution: res } : item)) }
-                        : j,
-                    ),
-                  );
-                }}
-              >
-                <option value="replace">Replace destination</option>
-                <option value="skip">Skip file</option>
-                <option value="keep_both">Keep both</option>
-              </Select>
-            </div>
-          ))}
-        </div>
-      </Modal>
+        title={`Resolve conflicts — ${conflictJob?.name ?? ''}`}
+        conflicts={conflictJob?.conflicts ?? []}
+        onApply={(decisions) => {
+          if (conflictJob) {
+            resolveTransferConflicts(conflictJob.id, decisions);
+            updateTransfer(conflictJob.id, { conflicts: [] });
+            toast.success('Conflict choices applied', conflictJob.name);
+          }
+        }}
+      />
     </div>
   );
 }

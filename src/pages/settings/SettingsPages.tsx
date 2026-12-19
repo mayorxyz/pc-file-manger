@@ -110,6 +110,13 @@ export function SettingsAppearancePage() {
             options={[{ value: 'small', label: 'Small' }, { value: 'default', label: 'Default' }, { value: 'large', label: 'Large' }]}
           />
         </div>
+        <div className="py-3.5 flex items-center justify-between gap-4">
+          <div>
+            <div className="text-sm font-medium">Animations</div>
+            <div className="text-xs text-[var(--text-secondary)]">Enable smooth transitions across Explorer overlays and panels.</div>
+          </div>
+          <Toggle checked={s.animations} onChange={(v) => s.update({ animations: v })} />
+        </div>
       </Card>
     </div>
   );

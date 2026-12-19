@@ -29,6 +29,13 @@ export function CommandPalette() {
       { id: 'act-task', label: 'End task…', subtitle: 'Open process manager to stop a running app', kind: 'Action', onSelect: () => navigate('/performance/processes') },
       { id: 'act-bios', label: 'Restart to firmware', subtitle: 'Open UEFI / BIOS reboot helper', kind: 'Action', onSelect: () => navigate('/system/firmware') },
       { id: 'act-kit', label: 'Open UI Component Kit', subtitle: 'Preview design system primitives (/__kit)', kind: 'Action', onSelect: () => navigate('/__kit') },
+      { id: 'act-compress', label: 'Compress selected…', subtitle: 'Open Explorer archive compression dialog', kind: 'Action', onSelect: () => navigate('/files/explorer?tool=compress') },
+      { id: 'act-batch-rename', label: 'Batch rename files', subtitle: 'Open Explorer 8-mode batch renamer', kind: 'Action', onSelect: () => navigate('/files/explorer?tool=batch-rename') },
+      { id: 'act-compare', label: 'Compare folders & files', subtitle: 'Open side-by-side folder and text diff viewer', kind: 'Action', onSelect: () => navigate('/files/explorer?tool=compare') },
+      { id: 'act-shred', label: 'Shred (secure delete)', subtitle: 'Multi-pass irreversible wipe dialog', kind: 'Action', onSelect: () => navigate('/files/explorer?tool=shred') },
+      { id: 'act-terminal', label: 'Open terminal pane', subtitle: 'Toggle docked PowerShell / CMD / WSL terminal', kind: 'Action', onSelect: () => navigate('/files/explorer?tool=terminal') },
+      { id: 'act-add-loc', label: 'Add network location', subtitle: 'Connect SMB, FTP, SFTP, or WebDAV share', kind: 'Action', onSelect: () => navigate('/files/explorer?tool=add-location') },
+      { id: 'act-mount-iso', label: 'Mount ISO as F:\\', subtitle: 'Mount seeded Windows 11 ISO into sidebar Drives', kind: 'Action', onSelect: () => navigate('/files/explorer?tool=mount-iso') },
     ];
     const routes: PaletteItem[] = ROUTE_GROUPS.flatMap((g) => [
       { id: `r-${g.id}`, label: g.label, subtitle: g.landingPath, kind: 'Route' as const, onSelect: () => navigate(g.landingPath) },

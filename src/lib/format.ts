@@ -37,3 +37,4 @@ export function clamp(val: number, min: number, max: number): number {
 
 export const GB = 1000 * 1000 * 1000;
 export const MB = 1000 * 1000;
+export const KB = 1000;

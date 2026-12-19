@@ -18,11 +18,17 @@ interface SettingsState {
   notifyBatteryWear: boolean;
   notifyBgData: boolean;
   notifyUpdates: boolean;
+  animations: boolean;
+  showHidden: boolean;
+  showExtensions: boolean;
+  readOnlyMode: boolean;
+  folderViews: Record<string, { viewMode: 'details' | 'grid'; sortKey: 'name' | 'modified' | 'size' | 'kind'; sortDir: 'asc' | 'desc' }>;
   setTheme: (theme: ThemeMode) => void;
   setDensity: (density: DensityMode) => void;
   setAccent: (accent: AccentTone) => void;
   setFontSize: (fontSize: FontSizeMode) => void;
-  update: (partial: Partial<Omit<SettingsState, 'setTheme' | 'setDensity' | 'setAccent' | 'setFontSize' | 'update' | 'addExclusion' | 'removeExclusion'>>) => void;
+  setFolderView: (path: string, prefs: { viewMode: 'details' | 'grid'; sortKey: 'name' | 'modified' | 'size' | 'kind'; sortDir: 'asc' | 'desc' }) => void;
+  update: (partial: Partial<Omit<SettingsState, 'setTheme' | 'setDensity' | 'setAccent' | 'setFontSize' | 'setFolderView' | 'update' | 'addExclusion' | 'removeExclusion'>>) => void;
   addExclusion: (path: string) => void;
   removeExclusion: (path: string) => void;
 }
@@ -69,6 +75,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   notifyBatteryWear: true,
   notifyBgData: true,
   notifyUpdates: false,
+  animations: true,
+  showHidden: false,
+  showExtensions: true,
+  readOnlyMode: false,
+  folderViews: {},
   setTheme: (theme) => {
     try {
       localStorage.setItem('dp_theme', theme);
@@ -94,6 +105,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     applyThemeToDocument(s.theme, s.density, s.accent, fontSize);
     set({ fontSize });
   },
+  setFolderView: (path, prefs) =>
+    set((s) => ({ folderViews: { ...s.folderViews, [path]: prefs } })),
   update: (partial) => set(partial),
   addExclusion: (path) =>
     set((s) => (s.exclusions.includes(path) ? s : { exclusions: [...s.exclusions, path] })),

@@ -8,6 +8,8 @@ interface UiState {
   devPanelOpen: boolean;
   devPageState: DevPageState;
   elevation: ElevationMode;
+  simulateErrors: boolean;
+  simulateSlowNetwork: boolean;
   historyStack: string[];
   toggleSidebar: () => void;
   setSidebarCollapsed: (v: boolean) => void;
@@ -17,6 +19,8 @@ interface UiState {
   setDevPanelOpen: (v: boolean) => void;
   setDevPageState: (s: DevPageState) => void;
   setElevation: (e: ElevationMode) => void;
+  setSimulateErrors: (v: boolean) => void;
+  setSimulateSlowNetwork: (v: boolean) => void;
 }
 
 const loadExpanded = (): Record<string, boolean> => {
@@ -36,6 +40,8 @@ export const useUiStore = create<UiState>((set) => ({
   devPanelOpen: false,
   devPageState: 'normal',
   elevation: 'standard',
+  simulateErrors: false,
+  simulateSlowNetwork: false,
   historyStack: [],
   toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
   setSidebarCollapsed: (v) => set({ sidebarCollapsed: v }),
@@ -64,4 +70,6 @@ export const useUiStore = create<UiState>((set) => ({
   setDevPanelOpen: (v) => set({ devPanelOpen: v }),
   setDevPageState: (devPageState) => set({ devPageState }),
   setElevation: (elevation) => set({ elevation }),
+  setSimulateErrors: (simulateErrors) => set({ simulateErrors }),
+  setSimulateSlowNetwork: (simulateSlowNetwork) => set({ simulateSlowNetwork }),
 }));

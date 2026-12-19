@@ -4,6 +4,7 @@ import { SectionLanding } from '../_shared/SectionLanding';
 import { Button, Card, Input, Modal, Pill, SegmentedControl, Select, Toggle } from '../../components/ui';
 import { DataTable } from '../../components/data';
 import { automationApi } from '../../api/automation';
+import { useVfsStore } from '../../mock/files/vfs';
 import { formatBytes } from '../../lib/format';
 import { toast } from '../../store/toasts';
 import type { ActionLogEntry, AutomationRule, PowerProfile } from '../../types';
@@ -290,20 +291,62 @@ export function ReportsLandingPage() {
 
 export function ActionLogPage() {
   const [log, setLog] = useState<ActionLogEntry[]>([]);
-  const [opFilter, setOpFilter] = useState<'All' | 'Clean' | 'Move' | 'Block' | 'Delete'>('All');
+  const [opFilter, setOpFilter] = useState<'All' | 'Clean' | 'Move' | 'Block' | 'Delete' | 'VFS'>('All');
+  const vfsHistory = useVfsStore((s) => s.history);
+  const undoToEntry = useVfsStore((s) => s.undoToEntry);
 
   useEffect(() => {
     automationApi.getActionLog().then(setLog);
   }, []);
 
-  const filtered = opFilter === 'All' ? log : log.filter((entry) => entry.operation === opFilter);
+  type Row = {
+    id: string;
+    timestamp: string;
+    operation: string;
+    source: string;
+    sizeBytes: number;
+    status: string;
+    undoable: boolean;
+    irreversible?: boolean;
+    isVfs?: boolean;
+  };
+
+  const merged: Row[] = [
+    ...vfsHistory.map((h) => ({
+      id: h.id,
+      timestamp: h.timestamp,
+      operation: h.operation,
+      source: h.label,
+      sizeBytes: h.sizeBytes,
+      status: h.irreversible ? 'Irreversible' : h.undone ? 'Undone' : 'Completed',
+      undoable: h.undoable && !h.undone && !h.irreversible,
+      irreversible: h.irreversible,
+      isVfs: true,
+    })),
+    ...log.map((l) => ({
+      id: l.id,
+      timestamp: l.timestamp,
+      operation: l.operation,
+      source: l.source,
+      sizeBytes: l.sizeBytes,
+      status: l.status,
+      undoable: l.undoable && l.status === 'Completed',
+    })),
+  ];
+
+  const filtered =
+    opFilter === 'All'
+      ? merged
+      : opFilter === 'VFS'
+        ? merged.filter((r) => r.isVfs)
+        : merged.filter((r) => r.operation.toLowerCase().includes(opFilter.toLowerCase()));
 
   return (
     <div className="space-y-6">
       <PageHeader
         kicker="REPORTS"
         title="Action log"
-        subtitle="Audit trail of every cleanup, move, block, and service toggle."
+        subtitle="Audit trail of every cleanup, move, block, Explorer action, and irreversible shred."
         actions={
           <SegmentedControl
             size="sm"
@@ -311,9 +354,9 @@ export function ActionLogPage() {
             onChange={setOpFilter}
             options={[
               { value: 'All', label: 'All' },
+              { value: 'VFS', label: 'Explorer' },
               { value: 'Clean', label: 'Clean' },
               { value: 'Move', label: 'Move' },
-              { value: 'Block', label: 'Block' },
               { value: 'Delete', label: 'Delete' },
             ]}
           />
@@ -325,16 +368,35 @@ export function ActionLogPage() {
         columns={[
           { id: 'time', header: 'Time', cell: (r) => <span className="font-mono text-xs">{r.timestamp}</span> },
           { id: 'op', header: 'Operation', cell: (r) => <span className="font-medium">{r.operation}</span> },
-          { id: 'src', header: 'Source', cell: (r) => <span className="font-mono text-xs text-[var(--text-secondary)]">{r.source}</span> },
+          { id: 'src', header: 'Source / Summary', cell: (r) => <span className="font-mono text-xs text-[var(--text-secondary)]">{r.source}</span> },
           { id: 'size', header: 'Size', align: 'right', cell: (r) => <span className="font-mono text-xs">{r.sizeBytes > 0 ? formatBytes(r.sizeBytes) : '—'}</span> },
-          { id: 'status', header: 'Status', cell: (r) => <Pill tone={r.status === 'Completed' ? 'healthy' : r.status === 'Undone' ? 'idle' : 'critical'}>{r.status}</Pill> },
+          {
+            id: 'status',
+            header: 'Status',
+            cell: (r) => (
+              <Pill tone={r.status === 'Completed' ? 'healthy' : r.status === 'Undone' ? 'idle' : 'critical'}>
+                {r.status}
+              </Pill>
+            ),
+          },
           {
             id: 'undo',
             header: '',
             align: 'right',
             cell: (r) =>
-              r.undoable && r.status === 'Completed' ? (
-                <Button size="sm" variant="secondary" onClick={() => { setLog((p) => p.map((x) => (x.id === r.id ? { ...x, status: 'Undone', undoable: false } : x))); toast.success('Action reverted'); }}>
+              !r.irreversible && r.undoable ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    if (r.isVfs) {
+                      undoToEntry(r.id);
+                    } else {
+                      setLog((p) => p.map((x) => (x.id === r.id ? { ...x, status: 'Undone', undoable: false } : x)));
+                    }
+                    toast.success('Action reverted', r.operation);
+                  }}
+                >
                   Undo
                 </Button>
               ) : null,
