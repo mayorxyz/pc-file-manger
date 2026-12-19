@@ -10,8 +10,6 @@ import {
   Sparkles,
   Play,
   Pause,
-  Smartphone,
-  QrCode,
   Tag,
 } from 'lucide-react';
 import { PageHeader } from '../../components/layout/PageHeader';
@@ -29,7 +27,6 @@ import type {
   ArrangeRule,
   FileEntry,
   FileTag,
-  PhoneDevice,
   SavedSearch,
   SmartCollection,
   TransferJob,
@@ -42,9 +39,9 @@ export function FilesLandingPage() {
       subtitle="Browse tabs, search instantly, organize with tags, and run safe auto-arrange rules."
       stats={[
         { label: 'INDEXED FILES', value: '412K', sublabel: '3 drives' },
-        { label: 'ACTIVE RULES', value: '3', sublabel: 'Auto-arrange' },
-        { label: 'ACTIVE TRANSFERS', value: '1', sublabel: '142 MB/s' },
-        { label: 'PHONE LINK', value: 'Online', delta: 'Pixel 9 Pro', deltaTone: 'good' },
+        { label: 'ACTIVE RULES', value: '5', sublabel: 'Auto-arrange' },
+        { label: 'ACTIVE TRANSFERS', value: '2', sublabel: '220 MB/s' },
+        { label: 'SAVED SEARCHES', value: '7', sublabel: 'Instant index' },
       ]}
     />
   );
@@ -67,6 +64,13 @@ export function ExplorerPage() {
   }, []);
 
   const currentTab = tabs.find((t) => t.id === activeTab) ?? tabs[0];
+  const visibleFiles = files.filter((f) => f.parentPath === currentTab.path);
+  const displayFiles = visibleFiles.length > 0 ? visibleFiles : files;
+  const openInCurrentTab = (label: string, path: string) => {
+    setTabs((prev) => prev.map((t) => (t.id === activeTab ? { ...t, label, path } : t)));
+    const next = files.filter((f) => f.parentPath === path);
+    if (next.length > 0) setSelected(next[0]);
+  };
 
   return (
     <div className="space-y-4">
@@ -134,8 +138,15 @@ export function ExplorerPage() {
               type="button"
               aria-label="New tab"
               onClick={() => {
+                const presets = [
+                  { label: 'Videos', path: 'C:\\Users\\alex\\Videos' },
+                  { label: 'Projects', path: 'C:\\Users\\alex\\Projects' },
+                  { label: 'Pictures', path: 'C:\\Users\\alex\\Pictures' },
+                  { label: 'Backups', path: 'D:\\Backups' },
+                ];
+                const pick = presets[tabs.length % presets.length];
                 const id = `t_${Date.now()}`;
-                setTabs((p) => [...p, { id, label: 'Videos', path: 'C:\\Users\\alex\\Videos' }]);
+                setTabs((p) => [...p, { id, ...pick }]);
                 setActiveTab(id);
               }}
               className="h-8 w-8 rounded-[var(--radius-control)] border border-[var(--border-hairline)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] cursor-pointer shrink-0"
@@ -146,10 +157,15 @@ export function ExplorerPage() {
 
           {/* Address + toolbar */}
           <Card padding="sm" className="flex flex-wrap items-center justify-between gap-2">
-            <Input value={currentTab.path} onChange={() => {}} mono className="flex-1 min-w-[220px]" />
+            <Input
+              value={currentTab.path}
+              onChange={(e) => setTabs((prev) => prev.map((t) => (t.id === activeTab ? { ...t, path: e.target.value } : t)))}
+              mono
+              className="flex-1 min-w-[220px]"
+            />
             <div className="flex items-center gap-1.5 flex-wrap">
-              <Button size="sm" variant="secondary" onClick={() => toast.show('New folder created (simulated)')}>New</Button>
-              <Button size="sm" variant="secondary" onClick={() => toast.show('Opened terminal at path')}>Terminal</Button>
+              <Button size="sm" variant="secondary" onClick={() => toast.show('New folder created (simulated)', currentTab.path)}>New</Button>
+              <Button size="sm" variant="secondary" onClick={() => toast.show('Opened terminal at path', currentTab.path)}>Terminal</Button>
               <Button size="sm" variant="secondary" onClick={() => toast.show('Lock check', selected?.lockedBy ? `Locked by ${selected.lockedBy}` : 'No active process holds this file.')}>Lock check</Button>
             </div>
           </Card>
@@ -159,28 +175,48 @@ export function ExplorerPage() {
             <Card padding="sm" className="xl:col-span-2 space-y-3">
               <div>
                 <div className="font-mono-label px-2 mb-1">PINNED</div>
-                {['Documents', 'Downloads', 'Videos', 'Projects'].map((label) => (
+                {[
+                  { label: 'Documents', path: 'C:\\Users\\alex\\Documents' },
+                  { label: 'Downloads', path: 'C:\\Users\\alex\\Downloads' },
+                  { label: 'Videos', path: 'C:\\Users\\alex\\Videos' },
+                  { label: 'Projects', path: 'C:\\Users\\alex\\Projects' },
+                  { label: 'Pictures', path: 'C:\\Users\\alex\\Pictures' },
+                ].map((folder) => (
                   <button
-                    key={label}
+                    key={folder.path}
                     type="button"
-                    onClick={() => toast.show(`Opened ${label}`)}
-                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-[6px] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
+                    onClick={() => openInCurrentTab(folder.label, folder.path)}
+                    className={cn(
+                      'w-full flex items-center gap-2 px-2 py-1.5 rounded-[6px] text-xs cursor-pointer',
+                      currentTab.path === folder.path
+                        ? 'bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-medium'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]',
+                    )}
                   >
                     <Folder size={13} />
-                    <span>{label}</span>
+                    <span>{folder.label}</span>
                   </button>
                 ))}
               </div>
               <div className="pt-2 border-t border-[var(--border-hairline)]">
                 <div className="font-mono-label px-2 mb-1">DRIVES</div>
-                {['C:\\ Windows', 'D:\\ Projects', 'E:\\ USB'].map((label) => (
+                {[
+                  { label: 'C:\\ Windows', path: 'C:\\Users\\alex' },
+                  { label: 'D:\\ Backups', path: 'D:\\Backups' },
+                  { label: 'E:\\ USB', path: 'E:\\USB' },
+                ].map((drive) => (
                   <button
-                    key={label}
+                    key={drive.path}
                     type="button"
-                    onClick={() => toast.show(`Opened ${label}`)}
-                    className="w-full flex items-center gap-2 px-2 py-1.5 rounded-[6px] text-xs font-mono text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
+                    onClick={() => openInCurrentTab(drive.label, drive.path)}
+                    className={cn(
+                      'w-full flex items-center gap-2 px-2 py-1.5 rounded-[6px] text-xs font-mono cursor-pointer',
+                      currentTab.path === drive.path
+                        ? 'bg-[var(--bg-surface-active)] text-[var(--text-primary)] font-medium'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)]',
+                    )}
                   >
-                    <span className="truncate">{label}</span>
+                    <span className="truncate">{drive.label}</span>
                   </button>
                 ))}
               </div>
@@ -190,10 +226,16 @@ export function ExplorerPage() {
             <div className={cn('min-w-0', dualPane ? 'xl:col-span-7 grid grid-cols-1 md:grid-cols-2 gap-3' : 'xl:col-span-7')}>
               {viewMode === 'details' ? (
                 <DataTable
-                  rows={files}
+                  rows={displayFiles}
                   getRowId={(r) => r.id}
                   selectedId={selected?.id}
-                  onRowClick={setSelected}
+                  onRowClick={(r) => {
+                    if (r.isDir && selected?.id === r.id) {
+                      openInCurrentTab(r.name, r.path);
+                    } else {
+                      setSelected(r);
+                    }
+                  }}
                   columns={[
                     {
                       id: 'name',
@@ -212,7 +254,7 @@ export function ExplorerPage() {
                 />
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  {files.map((f) => (
+                  {displayFiles.map((f) => (
                     <Card
                       key={f.id}
                       interactive
@@ -236,8 +278,8 @@ export function ExplorerPage() {
                 <Card padding="sm" className="space-y-2">
                   <div className="font-mono-label">SECONDARY PANE · D:\\BACKUPS</div>
                   <div className="divide-y divide-[var(--border-hairline)] text-xs">
-                    {files.slice(0, 5).map((f) => (
-                      <div key={f.id} className="py-2 flex items-center justify-between gap-2">
+                    {files.filter((f) => f.parentPath === 'D:\\Backups' || f.parentPath === 'E:\\USB').map((f) => (
+                      <div key={f.id} onClick={() => setSelected(f)} className="py-2 flex items-center justify-between gap-2 cursor-pointer hover:bg-[var(--bg-surface-hover)] px-1 rounded-[4px]">
                         <span className="truncate">{f.name}</span>
                         <span className="font-mono text-[var(--text-tertiary)] shrink-0">{f.isDir ? 'Dir' : formatBytes(f.sizeBytes)}</span>
                       </div>
@@ -298,7 +340,7 @@ export function ExplorerPage() {
             </Card>
           </div>
           <div className="flex items-center justify-between px-3 py-2 text-[11px] font-mono text-[var(--text-tertiary)] border-t border-[var(--border-hairline)]">
-            <span>{files.length} items</span>
+            <span>{displayFiles.length} items in {currentTab.label}</span>
             <span>Selected: {selected ? selected.name : 'None'}</span>
           </div>
         </div>
@@ -317,9 +359,17 @@ export function FileSearchPage() {
     filesApi.listFiles().then(setFiles);
   }, []);
 
-  const matches = files.filter((f) =>
-    !query.trim() || f.name.toLowerCase().includes(query.toLowerCase()) || f.path.toLowerCase().includes(query.toLowerCase()),
-  );
+  const matches = files.filter((f) => {
+    const q = query.trim().toLowerCase();
+    if (!q) return true;
+    if (q === 'locked') return !!f.lockedBy;
+    return (
+      f.name.toLowerCase().includes(q) ||
+      f.path.toLowerCase().includes(q) ||
+      f.ext.toLowerCase().includes(q) ||
+      f.tags.some((t) => t.toLowerCase().includes(q))
+    );
+  });
 
   return (
     <div className="space-y-6">
@@ -332,7 +382,7 @@ export function FileSearchPage() {
               <button
                 key={s.id}
                 type="button"
-                onClick={() => setQuery(s.name.split(' ')[0].toLowerCase())}
+                onClick={() => setQuery(s.query)}
                 className="w-full text-left p-2.5 rounded-[var(--radius-control)] hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer"
               >
                 <div className="text-[13px] font-medium text-[var(--text-primary)]">{s.name}</div>
@@ -711,6 +761,26 @@ export function TransfersPage() {
     filesApi.getTransfers().then(setJobs);
   }, []);
 
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setJobs((prev) =>
+        prev.map((job) => {
+          if (job.status !== 'Running') return job;
+          const speed = Math.max(42, Number((job.speedMBs + (Math.random() - 0.48) * 14).toFixed(1)));
+          const addedBytes = speed * 1000 * 1000;
+          const nextCopied = Math.min(job.totalBytes, job.copiedBytes + addedBytes);
+          const remainingBytes = Math.max(0, job.totalBytes - nextCopied);
+          const nextEta = remainingBytes > 0 ? Math.ceil(remainingBytes / (speed * 1000 * 1000)) : 0;
+          if (nextCopied >= job.totalBytes) {
+            return { ...job, copiedBytes: job.totalBytes, speedMBs: 0, etaSec: 0, status: 'Completed' };
+          }
+          return { ...job, copiedBytes: nextCopied, speedMBs: speed, etaSec: nextEta };
+        }),
+      );
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
   const conflictJob = jobs.find((j) => j.id === conflictJobId) ?? null;
 
   return (
@@ -833,70 +903,6 @@ export function TransfersPage() {
           ))}
         </div>
       </Modal>
-    </div>
-  );
-}
-
-export function PhoneTransferPage() {
-  const [devices, setDevices] = useState<PhoneDevice[]>([]);
-
-  useEffect(() => {
-    filesApi.getPhoneDevices().then(setDevices);
-  }, []);
-
-  return (
-    <div className="space-y-6">
-      <PageHeader kicker="FILES" title="Phone transfer" subtitle="Send files directly over local Wi-Fi using a 6-digit pairing PIN." />
-      <PageStateBoundary>
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <Card className="lg:col-span-5 flex flex-col items-center text-center space-y-4">
-            <div className="w-40 h-40 rounded-[var(--radius-card)] bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)] flex items-center justify-center">
-              <QrCode size={96} className="text-[var(--text-primary)]" />
-            </div>
-            <div>
-              <div className="font-mono-label">PAIRING PIN</div>
-              <div className="font-mono text-[28px] tracking-[0.22em] font-semibold mt-1">482 910</div>
-            </div>
-            <div className="font-mono text-xs text-[var(--text-secondary)] px-3 py-1.5 rounded-[var(--radius-control)] bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)]">
-              http://192.168.1.42:8420
-            </div>
-          </Card>
-          <Card className="lg:col-span-7 space-y-4">
-            <div className="font-mono-label">CONNECTED DEVICES</div>
-            <div className="divide-y divide-[var(--border-hairline)]">
-              {devices.map((d) => (
-                <div key={d.id} className="py-3 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <Smartphone size={18} className="text-[var(--text-secondary)]" />
-                    <div>
-                      <div className="text-sm font-medium">{d.name}</div>
-                      <div className="text-xs text-[var(--text-secondary)]">{d.model} · {d.connectedAt}</div>
-                    </div>
-                  </div>
-                  <Pill tone={d.status === 'Connected' ? 'healthy' : 'idle'}>{d.status}</Pill>
-                </div>
-              ))}
-            </div>
-          </Card>
-        </div>
-        <div className="space-y-3 mt-6">
-          <div className="font-mono-label">RECENT TRANSFERS</div>
-          <DataTable
-            rows={[
-              { id: 'pt-1', file: 'field_photos_dec.zip', device: 'Pixel 9 Pro', dir: 'Received', size: '412 MB', time: 'Today, 09:14' },
-              { id: 'pt-2', file: 'roadmap_deck_v4.pdf', device: 'iPad Air', dir: 'Sent', size: '18.4 MB', time: 'Yesterday' },
-            ]}
-            getRowId={(r) => r.id}
-            columns={[
-              { id: 'file', header: 'File', cell: (r) => <span className="font-mono text-xs">{r.file}</span> },
-              { id: 'dev', header: 'Device', cell: (r) => r.device },
-              { id: 'dir', header: 'Direction', cell: (r) => <Pill tone="neutral" hideDot>{r.dir}</Pill> },
-              { id: 'size', header: 'Size', align: 'right', cell: (r) => <span className="font-mono text-xs">{r.size}</span> },
-              { id: 'time', header: 'When', align: 'right', cell: (r) => <span className="font-mono text-xs text-[var(--text-secondary)]">{r.time}</span> },
-            ]}
-          />
-        </div>
-      </PageStateBoundary>
     </div>
   );
 }

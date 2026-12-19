@@ -4,7 +4,6 @@ import {
   mockArrangeRules,
   mockCollections,
   mockFileEntries,
-  mockPhoneDevices,
   mockSavedSearches,
   mockTags,
   mockTransferJobs,
@@ -21,5 +20,4 @@ export const filesApi = {
   getArrangePreview: () => mockDelay(mockArrangePreview),
   getArrangeHistory: () => mockDelay(mockArrangeHistory),
   getTransfers: () => mockDelay(mockTransferJobs),
-  getPhoneDevices: () => mockDelay(mockPhoneDevices),
 };

@@ -28,7 +28,6 @@ import {
   ArrangePreviewPage,
   ArrangeHistoryPage,
   TransfersPage,
-  PhoneTransferPage,
 } from './pages/files/FilesPages';
 import {
   PerformanceLandingPage,
@@ -135,7 +134,6 @@ export default function App() {
           <Route path="/files/arrange/preview" element={<ArrangePreviewPage />} />
           <Route path="/files/arrange/history" element={<ArrangeHistoryPage />} />
           <Route path="/files/transfers" element={<TransfersPage />} />
-          <Route path="/files/phone" element={<PhoneTransferPage />} />
 
           {/* Performance */}
           <Route path="/performance" element={<PerformanceLandingPage />} />

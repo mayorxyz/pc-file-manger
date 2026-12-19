@@ -197,14 +197,6 @@ export interface TransferJob {
   conflicts?: { id: string; fileName: string; sourceDate: string; destDate: string; resolution: 'replace' | 'skip' | 'keep_both' }[];
 }
 
-export interface PhoneDevice {
-  id: string;
-  name: string;
-  model: string;
-  connectedAt: string;
-  status: 'Connected' | 'Idle';
-}
-
 /* ---------- PERFORMANCE ---------- */
 export interface ProcessItem {
   pid: number;
