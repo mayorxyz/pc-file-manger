@@ -576,6 +576,25 @@ export interface DataBundleInfo {
   dailyCapAlertGB: number;
 }
 
+export type DataLimitUnit = 'MB' | 'GB';
+export type DataLimitAction = 'notify' | 'pause_background' | 'throttle';
+
+export interface DataLimitConfig {
+  enabled: boolean;
+  limitValue: number;
+  unit: DataLimitUnit;
+  period: UsagePeriod;
+  warnPercent: number;
+  actionOnReach: DataLimitAction;
+  perAppLimitsMB: Record<string, number>;
+}
+
+export interface DataLimitPreset {
+  label: string;
+  value: number;
+  unit: DataLimitUnit;
+}
+
 export interface SpeedLogPoint {
   label: string;
   actual: number;

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowDown, ArrowUp, Gauge, RotateCw } from 'lucide-react';
+import { ArrowDown, ArrowUp, Gauge, RotateCw, SlidersHorizontal } from 'lucide-react';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { PageStateBoundary } from '../../components/layout/DevStatePanel';
 import { SectionLanding } from '../_shared/SectionLanding';
 import { Button, Card, Input, Modal, Pill, ProgressBar, SegmentedControl, Select, Toggle } from '../../components/ui';
 import { DataTable, SegmentBars, Sparkline, StatTile, TrendLineChart } from '../../components/data';
+import { SegmentedProgress } from '../../components/explorer/SegmentedProgress';
 import { networkApi } from '../../api/network';
 import { toast } from '../../store/toasts';
 import type { SegmentBarDay } from '../../components/data/SegmentBars';
@@ -13,6 +14,10 @@ import type {
   AppUsageItem,
   BackgroundDataEntry,
   DataBundleInfo,
+  DataLimitAction,
+  DataLimitConfig,
+  DataLimitPreset,
+  DataLimitUnit,
   FirewallRule,
   LiveConnection,
   SpeedCheckResult,
@@ -23,6 +28,28 @@ import type {
   UptimeEvent,
   UsagePeriod,
 } from '../../types';
+
+const LIMIT_ACTION_LABELS: Record<DataLimitAction, string> = {
+  notify: 'Send a notification',
+  pause_background: 'Pause background data',
+  throttle: 'Slow down heavy apps',
+};
+
+const LIMIT_PERIOD_LABELS: Record<UsagePeriod, string> = {
+  today: 'today',
+  '7d': 'last 7 days',
+  '30d': 'last 30 days',
+};
+
+function limitToMB(value: number, unit: DataLimitUnit): number {
+  return unit === 'GB' ? value * 1000 : value;
+}
+
+function getDatasetTotalMB(dataset?: TotalUsageDataset): number {
+  if (!dataset) return 0;
+  const sum = dataset.buckets.reduce((acc, b) => acc + b.down + b.up, 0);
+  return dataset.unit === 'GB' ? sum * 1000 : sum;
+}
 
 function formatDataAmount(mb: number): string {
   if (mb >= 1000) return `${(mb / 1000).toFixed(2)} GB`;
@@ -293,11 +320,13 @@ function PerAppMiniCard({
   item,
   period,
   selected,
+  limitMB,
   onClick,
 }: {
   item: AppUsageItem;
   period: UsagePeriod;
   selected?: boolean;
+  limitMB?: number;
   onClick?: () => void;
 }) {
   const mult = period === 'today' ? 1 : period === '7d' ? 6.4 : 28.2;
@@ -305,6 +334,7 @@ function PerAppMiniCard({
   const up = item.upMB * mult;
   const total = down + up;
   const downPct = total > 0 ? Math.round((down / total) * 100) : 0;
+  const overLimit = limitMB !== undefined && total > limitMB;
 
   return (
     <button
@@ -321,14 +351,25 @@ function PerAppMiniCard({
           <div className="text-[13px] font-medium truncate text-[var(--text-primary)]">{item.app}</div>
           <div className="font-mono text-[11px] text-[var(--text-secondary)] tabular-nums">
             {formatDataAmount(total)}
+            {limitMB !== undefined && (
+              <span className={overLimit ? ' text-[var(--status-crit)]' : ' text-[var(--text-tertiary)]'}>
+                {' '}/ {formatDataAmount(limitMB)}
+              </span>
+            )}
           </div>
         </div>
         <Sparkline data={item.series[period]} width={78} height={24} color="var(--series-1)" />
       </div>
       <div className="space-y-1">
         <div className="h-1.5 w-full rounded-full overflow-hidden bg-[var(--bg-surface-hover)] flex">
-          <span className="h-full bg-[var(--series-1)]" style={{ width: `${downPct}%` }} />
-          <span className="h-full bg-[var(--series-3)]" style={{ width: `${100 - downPct}%` }} />
+          <span
+            className={overLimit ? 'h-full bg-[var(--status-crit)]' : 'h-full bg-[var(--series-1)]'}
+            style={{ width: `${downPct}%` }}
+          />
+          <span
+            className={overLimit ? 'h-full bg-[var(--status-warn)]' : 'h-full bg-[var(--series-3)]'}
+            style={{ width: `${100 - downPct}%` }}
+          />
         </div>
         <div className="flex items-center justify-between font-mono text-[10px] text-[var(--text-tertiary)] tabular-nums">
           <span>↓ {formatDataAmount(down)}</span>
@@ -408,6 +449,24 @@ export function NetworkUsagePage() {
   const [appUsage, setAppUsage] = useState<AppUsageItem[]>([]);
   const [totalUsage, setTotalUsage] = useState<Record<UsagePeriod, TotalUsageDataset> | null>(null);
   const [selectedAppId, setSelectedAppId] = useState<string>('');
+  const [dataLimit, setDataLimit] = useState<DataLimitConfig | null>(null);
+  const [limitPresets, setLimitPresets] = useState<Record<DataLimitUnit, DataLimitPreset[]>>({ MB: [], GB: [] });
+
+  // Overall limit modal state
+  const [limitModalOpen, setLimitModalOpen] = useState(false);
+  const [draftEnabled, setDraftEnabled] = useState(true);
+  const [draftValue, setDraftValue] = useState('');
+  const [draftUnit, setDraftUnit] = useState<DataLimitUnit>('GB');
+  const [draftPeriod, setDraftPeriod] = useState<UsagePeriod>('30d');
+  const [draftWarnPct, setDraftWarnPct] = useState(80);
+  const [draftAction, setDraftAction] = useState<DataLimitAction>('notify');
+  const [draftError, setDraftError] = useState('');
+
+  // Per-app limit modal state
+  const [appLimitTarget, setAppLimitTarget] = useState<AppUsageItem | null>(null);
+  const [appLimitInput, setAppLimitInput] = useState('');
+  const [appLimitUnit, setAppLimitUnit] = useState<DataLimitUnit>('GB');
+  const [appLimitError, setAppLimitError] = useState('');
 
   useEffect(() => {
     networkApi.getAppUsage().then((items) => {
@@ -415,20 +474,144 @@ export function NetworkUsagePage() {
       if (items[0]) setSelectedAppId((curr) => curr || items[0].id);
     });
     networkApi.getTotalUsage().then(setTotalUsage);
+    networkApi.getDataLimit().then(setDataLimit);
+    networkApi.getDataLimitPresets().then(setLimitPresets);
   }, []);
 
   const mult = period === 'today' ? 1 : period === '7d' ? 6.4 : 28.2;
 
-  const rows = appUsage.map((item) => ({
-    id: item.id,
-    app: item.app,
-    down: item.downMB * mult,
-    up: item.upMB * mult,
-    total: (item.downMB + item.upMB) * mult,
-    series: item.series[period],
-  }));
+  const limitTotalMB = dataLimit ? limitToMB(dataLimit.limitValue, dataLimit.unit) : 0;
+  const limitUsedMB = dataLimit && totalUsage ? getDatasetTotalMB(totalUsage[dataLimit.period]) : 0;
+  const limitPct = limitTotalMB > 0 ? Math.round((limitUsedMB / limitTotalMB) * 100) : 0;
+  const limitRemainingMB = limitTotalMB - limitUsedMB;
+
+  const limitStatus = !dataLimit?.enabled
+    ? { label: 'Off', tone: 'idle' as const, barTone: 'default' as const }
+    : limitPct >= 100
+      ? { label: 'Limit reached', tone: 'critical' as const, barTone: 'crit' as const }
+      : limitPct >= dataLimit.warnPercent
+        ? { label: 'Near limit', tone: 'warning' as const, barTone: 'warn' as const }
+        : { label: 'Under limit', tone: 'healthy' as const, barTone: 'default' as const };
+
+  const openLimitModal = () => {
+    if (!dataLimit) return;
+    setDraftEnabled(dataLimit.enabled);
+    setDraftValue(String(dataLimit.limitValue));
+    setDraftUnit(dataLimit.unit);
+    setDraftPeriod(dataLimit.period);
+    setDraftWarnPct(dataLimit.warnPercent);
+    setDraftAction(dataLimit.actionOnReach);
+    setDraftError('');
+    setLimitModalOpen(true);
+  };
+
+  const handleToggleLimit = async (enabled: boolean) => {
+    if (!dataLimit) return;
+    const saved = await networkApi.saveDataLimit({ ...dataLimit, enabled });
+    setDataLimit(saved);
+    toast.show(enabled ? 'Data limit turned on' : 'Data limit turned off');
+  };
+
+  const handleSaveLimit = async () => {
+    if (!dataLimit) return;
+    const parsed = Number(draftValue.trim());
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      setDraftError('Enter a number greater than 0.');
+      return;
+    }
+    const next: DataLimitConfig = {
+      ...dataLimit,
+      enabled: draftEnabled,
+      limitValue: Number(parsed.toFixed(2)),
+      unit: draftUnit,
+      period: draftPeriod,
+      warnPercent: draftWarnPct,
+      actionOnReach: draftAction,
+    };
+    const saved = await networkApi.saveDataLimit(next);
+    setDataLimit(saved);
+    setLimitModalOpen(false);
+    toast.success(
+      'Data limit saved',
+      `${saved.limitValue} ${saved.unit} for ${LIMIT_PERIOD_LABELS[saved.period]} · ${LIMIT_ACTION_LABELS[saved.actionOnReach]}.`,
+    );
+  };
+
+  const handleResetLimit = async () => {
+    const saved = await networkApi.resetDataLimit();
+    setDataLimit(saved);
+    setLimitModalOpen(false);
+    toast.show('Data limit reset', `Restored to ${saved.limitValue} ${saved.unit}.`);
+  };
+
+  const openAppLimitModal = (item: AppUsageItem) => {
+    setAppLimitTarget(item);
+    const existingMB = dataLimit?.perAppLimitsMB[item.id];
+    if (existingMB !== undefined) {
+      if (existingMB >= 1000 && existingMB % 100 === 0) {
+        setAppLimitUnit('GB');
+        setAppLimitInput(String(existingMB / 1000));
+      } else {
+        setAppLimitUnit('MB');
+        setAppLimitInput(String(existingMB));
+      }
+    } else {
+      setAppLimitUnit('GB');
+      setAppLimitInput('');
+    }
+    setAppLimitError('');
+  };
+
+  const handleSaveAppLimit = async () => {
+    if (!dataLimit || !appLimitTarget) return;
+    const parsed = Number(appLimitInput.trim());
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      setAppLimitError('Enter a number greater than 0.');
+      return;
+    }
+    const nextMB = Math.round(limitToMB(parsed, appLimitUnit));
+    const saved = await networkApi.saveDataLimit({
+      ...dataLimit,
+      perAppLimitsMB: {
+        ...dataLimit.perAppLimitsMB,
+        [appLimitTarget.id]: nextMB,
+      },
+    });
+    setDataLimit(saved);
+    setAppLimitTarget(null);
+    toast.success('App limit saved', `${appLimitTarget.app} capped at ${formatDataAmount(nextMB)}.`);
+  };
+
+  const handleClearAppLimit = async () => {
+    if (!dataLimit || !appLimitTarget) return;
+    const nextLimits = { ...dataLimit.perAppLimitsMB };
+    delete nextLimits[appLimitTarget.id];
+    const saved = await networkApi.saveDataLimit({
+      ...dataLimit,
+      perAppLimitsMB: nextLimits,
+    });
+    setDataLimit(saved);
+    setAppLimitTarget(null);
+    toast.show('App limit removed', `${appLimitTarget.app} no longer has a cap.`);
+  };
+
+  const rows = appUsage.map((item) => {
+    const total = (item.downMB + item.upMB) * mult;
+    const limitMB = dataLimit?.enabled ? dataLimit.perAppLimitsMB[item.id] : undefined;
+    return {
+      id: item.id,
+      app: item.app,
+      down: item.downMB * mult,
+      up: item.upMB * mult,
+      total,
+      limitMB,
+      series: item.series[period],
+      raw: item,
+    };
+  });
 
   const selectedItem = appUsage.find((a) => a.id === selectedAppId) ?? appUsage[0];
+  const selectedAppLimitMB = selectedItem && dataLimit?.enabled ? dataLimit.perAppLimitsMB[selectedItem.id] : undefined;
   const selectedSeriesPoints = selectedItem
     ? selectedItem.series[period].map((val, i) => ({
         label: period === 'today' ? `${String(i * 2).padStart(2, '0')}:00` : period === '7d' ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][i] ?? `D${i + 1}` : `P${i + 1}`,
@@ -443,18 +626,98 @@ export function NetworkUsagePage() {
         title="Usage"
         subtitle="Total data usage over time and per-application breakdown."
         actions={
-          <SegmentedControl
-            size="sm"
-            value={period}
-            onChange={setPeriod}
-            options={[{ value: 'today', label: 'Today' }, { value: '7d', label: '7d' }, { value: '30d', label: '30d' }]}
-          />
+          <div className="flex items-center gap-2 flex-wrap">
+            <Button
+              variant="secondary"
+              size="sm"
+              iconLeft={<SlidersHorizontal size={14} />}
+              onClick={openLimitModal}
+              disabled={!dataLimit}
+            >
+              Data limit
+            </Button>
+            <SegmentedControl
+              size="sm"
+              value={period}
+              onChange={setPeriod}
+              options={[{ value: 'today', label: 'Today' }, { value: '7d', label: '7d' }, { value: '30d', label: '30d' }]}
+            />
+          </div>
         }
       />
 
-      <PageStateBoundary loading={!totalUsage || appUsage.length === 0}>
+      <PageStateBoundary loading={!totalUsage || appUsage.length === 0 || !dataLimit}>
         <div className="space-y-6">
           <TotalDataUsageCard usageMap={totalUsage} period={period} />
+
+          {/* Data limit summary card */}
+          {dataLimit && (
+            <Card className="space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[14px] font-medium text-[var(--text-primary)]">Data limit</span>
+                    <Pill tone={limitStatus.tone}>{limitStatus.label}</Pill>
+                  </div>
+                  <p className="text-[12.5px] text-[var(--text-secondary)]">
+                    {dataLimit.enabled
+                      ? `Tracks usage for the ${LIMIT_PERIOD_LABELS[dataLimit.period]}. When reached: ${LIMIT_ACTION_LABELS[dataLimit.actionOnReach].toLowerCase()}.`
+                      : 'Turn on to track your data allowance and get warned before you go over.'}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3 shrink-0">
+                  <Toggle
+                    checked={dataLimit.enabled}
+                    onChange={(v) => void handleToggleLimit(v)}
+                    label="Enable data limit"
+                  />
+                  <Button variant="secondary" size="sm" onClick={openLimitModal}>
+                    Edit limit
+                  </Button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
+                <div>
+                  <div className="text-[12px] text-[var(--text-tertiary)]">Used of limit</div>
+                  <div className="text-[clamp(20px,2.2vw,24px)] font-medium leading-none tracking-[-0.03em] tabular-nums text-[var(--text-primary)] mt-1.5">
+                    {formatDataAmount(limitUsedMB)}{' '}
+                    <span className="text-[13px] font-normal text-[var(--text-secondary)]">
+                      / {dataLimit.limitValue} {dataLimit.unit}
+                    </span>
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[12px] text-[var(--text-tertiary)]">
+                    {limitRemainingMB >= 0 ? 'Remaining' : 'Over limit by'}
+                  </div>
+                  <div className={`text-[clamp(20px,2.2vw,24px)] font-medium leading-none tracking-[-0.03em] tabular-nums mt-1.5 ${
+                    dataLimit.enabled && limitRemainingMB < 0 ? 'text-[var(--status-crit)]' : 'text-[var(--text-primary)]'
+                  }`}>
+                    {formatDataAmount(Math.abs(limitRemainingMB))}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[12px] text-[var(--text-tertiary)]">Warning alert</div>
+                  <div className="text-[clamp(20px,2.2vw,24px)] font-medium leading-none tracking-[-0.03em] tabular-nums text-[var(--text-primary)] mt-1.5">
+                    {dataLimit.warnPercent}%
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <SegmentedProgress
+                  value={Math.min(100, limitPct)}
+                  segments={32}
+                  tone={limitStatus.barTone}
+                />
+                <div className="flex items-center justify-between text-[12px] text-[var(--text-secondary)] tabular-nums">
+                  <span>{limitPct}% of {dataLimit.limitValue} {dataLimit.unit} used</span>
+                  <span>{LIMIT_PERIOD_LABELS[dataLimit.period]}</span>
+                </div>
+              </div>
+            </Card>
+          )}
 
           <div className="space-y-3">
             <div className="flex items-center justify-between">
@@ -467,6 +730,7 @@ export function NetworkUsagePage() {
                   key={item.id}
                   item={item}
                   period={period}
+                  limitMB={dataLimit?.enabled ? dataLimit.perAppLimitsMB[item.id] : undefined}
                   selected={item.id === selectedItem?.id}
                   onClick={() => setSelectedAppId(item.id)}
                 />
@@ -481,10 +745,20 @@ export function NetworkUsagePage() {
                   <div className="font-mono-label">APP TREND · {selectedItem.app.toUpperCase()}</div>
                   <div className="text-xs text-[var(--text-secondary)] mt-0.5">
                     {formatDataAmount((selectedItem.downMB + selectedItem.upMB) * mult)} total ({period === 'today' ? 'today' : period})
+                    {selectedAppLimitMB !== undefined && ` · Limit ${formatDataAmount(selectedAppLimitMB)}`}
                   </div>
                 </div>
-                <div className="font-mono text-xs text-[var(--text-tertiary)] tabular-nums">
-                  ↓ {formatDataAmount(selectedItem.downMB * mult)} · ↑ {formatDataAmount(selectedItem.upMB * mult)}
+                <div className="flex items-center gap-3 flex-wrap">
+                  <div className="font-mono text-xs text-[var(--text-tertiary)] tabular-nums">
+                    ↓ {formatDataAmount(selectedItem.downMB * mult)} · ↑ {formatDataAmount(selectedItem.upMB * mult)}
+                  </div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => openAppLimitModal(selectedItem)}
+                  >
+                    {selectedAppLimitMB !== undefined ? 'Edit app limit' : 'Set app limit'}
+                  </Button>
                 </div>
               </div>
               <TrendLineChart
@@ -503,11 +777,221 @@ export function NetworkUsagePage() {
               { id: 'down', header: 'Download', align: 'right', sortValue: (r) => r.down, cell: (r) => <span className="font-mono text-xs tabular-nums">{formatDataAmount(r.down)}</span> },
               { id: 'up', header: 'Upload', align: 'right', sortValue: (r) => r.up, cell: (r) => <span className="font-mono text-xs tabular-nums">{formatDataAmount(r.up)}</span> },
               { id: 'tot', header: 'Total', align: 'right', sortValue: (r) => r.total, cell: (r) => <span className="font-mono text-xs font-medium tabular-nums">{formatDataAmount(r.total)}</span> },
+              {
+                id: 'limit',
+                header: 'Limit',
+                align: 'right',
+                sortValue: (r) => r.limitMB ?? -1,
+                cell: (r) => (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openAppLimitModal(r.raw);
+                    }}
+                    className={`text-xs tabular-nums cursor-pointer hover:underline ${
+                      r.limitMB !== undefined && r.total > r.limitMB
+                        ? 'text-[var(--status-crit)] font-medium'
+                        : r.limitMB !== undefined
+                          ? 'text-[var(--text-primary)]'
+                          : 'text-[var(--text-tertiary)]'
+                    }`}
+                  >
+                    {r.limitMB !== undefined ? formatDataAmount(r.limitMB) : 'Set limit'}
+                  </button>
+                ),
+              },
               { id: 'trend', header: 'Trend', align: 'right', cell: (r) => <div className="flex justify-end"><Sparkline data={r.series} width={76} height={22} /></div> },
             ]}
           />
         </div>
       </PageStateBoundary>
+
+      {/* Set overall data limit modal */}
+      <Modal
+        open={limitModalOpen}
+        onClose={() => setLimitModalOpen(false)}
+        title="Set data limit"
+        subtitle="Choose how much data you want to allow before getting warned."
+        size="md"
+        footer={
+          <>
+            <Button variant="ghost" size="sm" onClick={() => void handleResetLimit()}>
+              Reset default
+            </Button>
+            <div className="flex-1" />
+            <Button variant="secondary" size="sm" onClick={() => setLimitModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" size="sm" onClick={() => void handleSaveLimit()}>
+              Save limit
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-3 p-3 rounded-[var(--radius-control)] bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)]">
+            <div>
+              <div className="text-[13px] font-medium text-[var(--text-primary)]">Enable data limit</div>
+              <div className="text-[12px] text-[var(--text-secondary)]">Monitor total usage against this allowance.</div>
+            </div>
+            <Toggle checked={draftEnabled} onChange={setDraftEnabled} label="Enable data limit" />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-[12px] font-medium text-[var(--text-secondary)]">Limit amount</label>
+            <div className="flex items-center gap-2">
+              <Input
+                type="number"
+                min={1}
+                step="any"
+                value={draftValue}
+                onChange={(e) => {
+                  setDraftValue(e.target.value);
+                  if (draftError) setDraftError('');
+                }}
+                placeholder="Enter amount"
+                className="flex-1"
+              />
+              <Select
+                value={draftUnit}
+                onChange={(e) => setDraftUnit(e.target.value as DataLimitUnit)}
+                className="w-[96px]"
+                aria-label="Data limit unit"
+              >
+                <option value="MB">MB</option>
+                <option value="GB">GB</option>
+              </Select>
+            </div>
+            {draftError && <div className="text-[12px] text-[var(--status-crit)]">{draftError}</div>}
+          </div>
+
+          {limitPresets[draftUnit]?.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="text-[12px] text-[var(--text-secondary)]">Quick presets</div>
+              <div className="flex flex-wrap gap-2">
+                {limitPresets[draftUnit].map((preset) => (
+                  <Button
+                    key={preset.label}
+                    variant={Number(draftValue) === preset.value ? 'primary' : 'secondary'}
+                    size="sm"
+                    onClick={() => {
+                      setDraftValue(String(preset.value));
+                      setDraftError('');
+                    }}
+                  >
+                    {preset.label}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <div className="text-[12px] font-medium text-[var(--text-secondary)]">Limit period</div>
+            <SegmentedControl
+              value={draftPeriod}
+              onChange={setDraftPeriod}
+              options={[
+                { value: 'today', label: 'Today' },
+                { value: '7d', label: '7 days' },
+                { value: '30d', label: '30 days' },
+              ]}
+              className="w-full"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <label className="text-[12px] font-medium text-[var(--text-secondary)]">Warn me at</label>
+              <Select
+                value={String(draftWarnPct)}
+                onChange={(e) => setDraftWarnPct(Number(e.target.value))}
+                className="w-full"
+                aria-label="Warning threshold"
+              >
+                <option value="50">50%</option>
+                <option value="70">70%</option>
+                <option value="80">80%</option>
+                <option value="90">90%</option>
+                <option value="95">95%</option>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-[12px] font-medium text-[var(--text-secondary)]">When limit is reached</label>
+              <Select
+                value={draftAction}
+                onChange={(e) => setDraftAction(e.target.value as DataLimitAction)}
+                className="w-full"
+                aria-label="Action when limit is reached"
+              >
+                <option value="notify">Send a notification</option>
+                <option value="pause_background">Pause background data</option>
+                <option value="throttle">Slow down heavy apps</option>
+              </Select>
+            </div>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Per-app data limit modal */}
+      <Modal
+        open={!!appLimitTarget}
+        onClose={() => setAppLimitTarget(null)}
+        title={appLimitTarget ? `Limit for ${appLimitTarget.app}` : 'App data limit'}
+        subtitle="Set a cap for this application during the active period."
+        size="sm"
+        footer={
+          <>
+            {appLimitTarget && dataLimit?.perAppLimitsMB[appLimitTarget.id] !== undefined && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => void handleClearAppLimit()}
+                className="text-[var(--status-crit)]"
+              >
+                Remove limit
+              </Button>
+            )}
+            <div className="flex-1" />
+            <Button variant="secondary" size="sm" onClick={() => setAppLimitTarget(null)}>
+              Cancel
+            </Button>
+            <Button variant="primary" size="sm" onClick={() => void handleSaveAppLimit()}>
+              Save
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-2">
+          <label className="text-[12px] font-medium text-[var(--text-secondary)]">Maximum data</label>
+          <div className="flex items-center gap-2">
+            <Input
+              type="number"
+              min={1}
+              step="any"
+              value={appLimitInput}
+              onChange={(e) => {
+                setAppLimitInput(e.target.value);
+                if (appLimitError) setAppLimitError('');
+              }}
+              placeholder="e.g. 10"
+              className="flex-1"
+              autoFocus
+            />
+            <Select
+              value={appLimitUnit}
+              onChange={(e) => setAppLimitUnit(e.target.value as DataLimitUnit)}
+              className="w-[96px]"
+              aria-label="App limit unit"
+            >
+              <option value="MB">MB</option>
+              <option value="GB">GB</option>
+            </Select>
+          </div>
+          {appLimitError && <div className="text-[12px] text-[var(--status-crit)]">{appLimitError}</div>}
+        </div>
+      </Modal>
     </div>
   );
 }

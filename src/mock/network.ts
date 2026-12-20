@@ -2,6 +2,8 @@ import type {
   AppUsageItem,
   BackgroundDataEntry,
   DataBundleInfo,
+  DataLimitConfig,
+  DataLimitPreset,
   FirewallRule,
   LiveConnection,
   SpeedLogPoint,
@@ -203,6 +205,33 @@ export const mockDataBundle: DataBundleInfo = {
   warnThresholdPct: 80,
   criticalThresholdPct: 95,
   dailyCapAlertGB: 2.5,
+};
+
+export const mockDefaultDataLimit: DataLimitConfig = {
+  enabled: true,
+  limitValue: 80,
+  unit: 'GB',
+  period: '30d',
+  warnPercent: 80,
+  actionOnReach: 'notify',
+  perAppLimitsMB: {
+    brave: 25000,
+  },
+};
+
+export const mockDataLimitPresets: Record<'MB' | 'GB', DataLimitPreset[]> = {
+  MB: [
+    { label: '500 MB', value: 500, unit: 'MB' },
+    { label: '1,000 MB', value: 1000, unit: 'MB' },
+    { label: '2,500 MB', value: 2500, unit: 'MB' },
+    { label: '5,000 MB', value: 5000, unit: 'MB' },
+  ],
+  GB: [
+    { label: '10 GB', value: 10, unit: 'GB' },
+    { label: '30 GB', value: 30, unit: 'GB' },
+    { label: '80 GB', value: 80, unit: 'GB' },
+    { label: '150 GB', value: 150, unit: 'GB' },
+  ],
 };
 
 export const mockSpeedLog: SpeedLogPoint[] = [
