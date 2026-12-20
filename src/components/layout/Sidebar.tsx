@@ -129,8 +129,35 @@ export function Sidebar() {
       <div className={cn('h-12 flex items-center border-b border-[var(--border-hairline)] shrink-0', collapsed ? 'justify-center px-0' : 'justify-between px-3')}>
         {!collapsed && (
           <Link to="/" className="flex items-center gap-2.5 min-w-0">
-            <span className="w-6 h-6 rounded-[6px] bg-[var(--accent-primary)] text-[var(--text-inverse)] flex items-center justify-center font-mono text-[11px] font-semibold shrink-0">
-              DP
+            <span
+              className="w-6 h-6 rounded-[6px] bg-[var(--accent-primary)] text-[var(--text-inverse)] flex items-center justify-center shrink-0"
+              aria-hidden="true"
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 20 20"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                {/* Disk platter outer ring with pilot gap */}
+                <path
+                  d="M15.8 7.2A6.5 6.5 0 1 1 12.8 4.2"
+                  stroke="currentColor"
+                  strokeWidth="1.9"
+                  strokeLinecap="round"
+                />
+                {/* Center spindle dot */}
+                <circle cx="10" cy="10" r="1.6" fill="currentColor" />
+                {/* Pilot chevron/needle pointing up-right */}
+                <path
+                  d="M10.9 9.1L15.6 4.4M15.6 4.4H12.2M15.6 4.4V7.8"
+                  stroke="currentColor"
+                  strokeWidth="1.9"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
             </span>
             <span className="text-[14px] font-semibold tracking-tight text-[var(--text-primary)] truncate">
               DiskPilot
