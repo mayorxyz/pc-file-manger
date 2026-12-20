@@ -10,7 +10,7 @@ import { perfApi } from '../../api/perf';
 import { useTickerStore } from '../../store/ticker';
 import { toast } from '../../store/toasts';
 import { cn } from '../../lib/cn';
-import type { AppHistoryRow, ProcessItem, ServiceItem, StartupEntry, UserSession } from '../../types';
+import type { AppHistoryRow, PerfHardwareSpecs, ProcessItem, ServiceItem, StartupEntry, UserSession } from '../../types';
 
 export function PerformanceLandingPage() {
   const cpu = useTickerStore((s) => s.cpu);
@@ -262,7 +262,7 @@ export function ProcessDetailPage() {
   const cpuHistory = useTickerStore((s) => s.cpuHistory);
 
   useEffect(() => {
-    perfApi.getProcess(Number(pid) || 12480).then(setProc);
+    perfApi.getProcess(Number(pid) || 0).then(setProc);
   }, [pid]);
 
   if (!proc) return null;
@@ -337,6 +337,11 @@ export function ProcessDetailPage() {
 export function PerfOverviewPage({ focus = 'cpu' }: { focus?: string }) {
   const navigate = useNavigate();
   const t = useTickerStore();
+  const [specs, setSpecs] = useState<PerfHardwareSpecs | null>(null);
+
+  useEffect(() => {
+    perfApi.getHardwareSpecs().then(setSpecs);
+  }, []);
 
   const devices = [
     { id: 'cpu', title: 'CPU', sub: `${t.cpu}% · ${t.cpuSpeedGHz} GHz`, data: t.cpuHistory, to: '/performance/overview/cpu' },
@@ -389,7 +394,7 @@ export function PerfOverviewPage({ focus = 'cpu' }: { focus?: string }) {
 
             {active.id === 'cpu' && (
               <div className="space-y-4">
-                <div className="font-mono-label">LOGICAL PROCESSORS (12)</div>
+                <div className="font-mono-label">LOGICAL PROCESSORS ({specs?.cpuThreads ?? t.coreLoads.length})</div>
                 <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
                   {t.coreLoads.map((load, i) => (
                     <div key={i} className="p-2 rounded-[6px] bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)]">
@@ -401,28 +406,30 @@ export function PerfOverviewPage({ focus = 'cpu' }: { focus?: string }) {
                     </div>
                   ))}
                 </div>
-                <KeyValueList
-                  columns={2}
-                  items={[
-                    { key: 'Speed', value: `${t.cpuSpeedGHz} GHz`, mono: true },
-                    { key: 'Base speed', value: '1.80 GHz', mono: true },
-                    { key: 'Processes / Threads', value: '184 / 2,418', mono: true },
-                    { key: 'Handles', value: '84,210', mono: true },
-                    { key: 'Up time', value: '0:06:25:18', mono: true },
-                    { key: 'L1 / L2 / L3 cache', value: '928 KB / 9.5 MB / 12 MB', mono: true },
-                  ]}
-                />
+                {specs && (
+                  <KeyValueList
+                    columns={2}
+                    items={[
+                      { key: 'Speed', value: `${t.cpuSpeedGHz} GHz`, mono: true },
+                      { key: 'Base speed', value: `${specs.cpuBaseGHz.toFixed(2)} GHz`, mono: true },
+                      { key: 'Processes / Threads', value: `${specs.cpuProcesses} / ${specs.cpuThreadsCount.toLocaleString()}`, mono: true },
+                      { key: 'Handles', value: specs.cpuHandles.toLocaleString(), mono: true },
+                      { key: 'Up time', value: specs.cpuUptime, mono: true },
+                      { key: 'L1 / L2 / L3 cache', value: specs.cpuCacheSummary, mono: true },
+                    ]}
+                  />
+                )}
               </div>
             )}
 
-            {active.id === 'memory' && (
+            {active.id === 'memory' && specs && (
               <div className="space-y-4">
                 <UsageBar
                   total={t.ramTotalGB}
                   formatValue={(v) => `${v.toFixed(1)} GB`}
                   segments={[
                     { label: 'In use', value: t.ramUsedGB, color: 'var(--series-1)' },
-                    { label: 'Cached', value: 4.1, color: 'var(--series-2)' },
+                    { label: 'Cached', value: specs.ramCachedGB, color: 'var(--series-2)' },
                     { label: 'Available', value: Math.max(0.2, t.ramTotalGB - t.ramUsedGB), color: 'var(--series-4)' },
                   ]}
                 />
@@ -431,30 +438,30 @@ export function PerfOverviewPage({ focus = 'cpu' }: { focus?: string }) {
                   items={[
                     { key: 'In use', value: `${t.ramUsedGB} GB`, mono: true },
                     { key: 'Available', value: `${(t.ramTotalGB - t.ramUsedGB).toFixed(1)} GB`, mono: true },
-                    { key: 'Committed', value: '12.4 / 24.0 GB', mono: true },
-                    { key: 'Cached', value: '4.1 GB', mono: true },
-                    { key: 'Speed', value: '6400 MT/s', mono: true },
-                    { key: 'Slots used', value: '1 of 2 (SODIMM)', mono: true },
+                    { key: 'Committed', value: `${specs.ramCommittedGB} / ${specs.ramCommitLimitGB.toFixed(1)} GB`, mono: true },
+                    { key: 'Cached', value: `${specs.ramCachedGB} GB`, mono: true },
+                    { key: 'Speed', value: `${specs.ramSpeedMTs} MT/s`, mono: true },
+                    { key: 'Slots used', value: specs.ramSlotsUsed, mono: true },
                   ]}
                 />
               </div>
             )}
 
-            {active.id === 'disk' && (
+            {active.id === 'disk' && specs && (
               <KeyValueList
                 columns={2}
                 items={[
                   { key: 'Active time', value: `${t.diskActive}%`, mono: true },
                   { key: 'Read speed', value: `${t.diskReadMBs} MB/s`, mono: true },
                   { key: 'Write speed', value: `${t.diskWriteMBs} MB/s`, mono: true },
-                  { key: 'Avg response', value: '0.4 ms', mono: true },
-                  { key: 'Capacity', value: '237 GB NVMe', mono: true },
-                  { key: 'Type', value: 'SSD (PCIe 4.0)', mono: true },
+                  { key: 'Avg response', value: `${specs.diskLatencyMs} ms`, mono: true },
+                  { key: 'Capacity', value: specs.diskModel, mono: true },
+                  { key: 'Type', value: specs.diskTypeLabel, mono: true },
                 ]}
               />
             )}
 
-            {active.id === 'network' && (
+            {active.id === 'network' && specs && (
               <div className="space-y-3">
                 <div className="flex items-center gap-2">
                   <Button size="sm" variant="secondary" onClick={() => navigate('/performance/overview/network/wifi')}>Wi-Fi details</Button>
@@ -463,35 +470,35 @@ export function PerfOverviewPage({ focus = 'cpu' }: { focus?: string }) {
                 <KeyValueList
                   columns={2}
                   items={[
-                    { key: 'Adapter', value: 'Intel Wi-Fi 6E AX211' },
-                    { key: 'SSID', value: 'Studio_5G', mono: true },
-                    { key: 'Link speed', value: '1201 / 1201 Mbps', mono: true },
-                    { key: 'IPv4', value: '192.168.1.42', mono: true },
+                    { key: 'Adapter', value: specs.netAdapter },
+                    { key: 'SSID', value: specs.netSsid, mono: true },
+                    { key: 'Link speed', value: specs.netLinkSpeed, mono: true },
+                    { key: 'IPv4', value: specs.netIpv4, mono: true },
                   ]}
                 />
               </div>
             )}
 
-            {active.id === 'gpu' && (
+            {active.id === 'gpu' && specs && (
               <KeyValueList
                 columns={2}
                 items={[
-                  { key: 'Adapter', value: 'Intel Iris Xe Graphics' },
+                  { key: 'Adapter', value: specs.gpuName },
                   { key: 'Temperature', value: `${t.gpuTempC} °C`, mono: true },
-                  { key: 'Shared memory', value: '2.1 / 8.0 GB', mono: true },
-                  { key: 'Driver date', value: '2026-11-28', mono: true },
+                  { key: 'Shared memory', value: `${specs.gpuSharedUsedGB} / ${specs.gpuSharedTotalGB.toFixed(1)} GB`, mono: true },
+                  { key: 'Driver date', value: specs.gpuDriverDate, mono: true },
                 ]}
               />
             )}
 
-            {active.id === 'battery' && (
+            {active.id === 'battery' && specs && (
               <KeyValueList
                 columns={2}
                 items={[
                   { key: 'Charge', value: `${t.batteryPercent}%`, mono: true },
                   { key: 'Drain rate', value: `${t.batteryDrainW} W`, mono: true },
-                  { key: 'Estimated left', value: '4h 12m', mono: true },
-                  { key: 'Cycle count', value: '214', mono: true },
+                  { key: 'Estimated left', value: specs.batteryEta, mono: true },
+                  { key: 'Cycle count', value: String(specs.batteryCycles), mono: true },
                 ]}
               />
             )}
@@ -541,14 +548,20 @@ export function AppHistoryPage() {
 
 export function StartupPage() {
   const [entries, setEntries] = useState<StartupEntry[]>([]);
+  const [bootSec, setBootSec] = useState<number | null>(null);
 
   useEffect(() => {
     perfApi.getStartup().then(setEntries);
+    perfApi.getHardwareSpecs().then((s) => setBootSec(s.lastBiosBootSec));
   }, []);
 
   return (
     <div className="space-y-6">
-      <PageHeader kicker="PERFORMANCE" title="Startup" subtitle="Last BIOS boot time: 6.8 seconds." />
+      <PageHeader
+        kicker="PERFORMANCE"
+        title="Startup"
+        subtitle={bootSec !== null ? `Last BIOS boot time: ${bootSec} seconds.` : 'Startup programs and boot impact.'}
+      />
       <PageStateBoundary>
         <DataTable
           rows={entries}

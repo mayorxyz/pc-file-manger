@@ -8,20 +8,55 @@ import { SegmentedProgress } from '../../components/explorer/SegmentedProgress';
 import { securityApi } from '../../api/security';
 import { formatBytes } from '../../lib/format';
 import { toast } from '../../store/toasts';
-import type { PermissionEntry, StartupEntry, UsbDevice, VaultFolder } from '../../types';
+import type { PermissionEntry, SecurityConfig, StartupEntry, UsbDevice, VaultFolder } from '../../types';
 
 export function SecurityLandingPage() {
+  const [startup, setStartup] = useState<StartupEntry[]>([]);
+  const [perms, setPerms] = useState<PermissionEntry[]>([]);
+  const [usb, setUsb] = useState<UsbDevice[]>([]);
+  const [vaults, setVaults] = useState<VaultFolder[]>([]);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    Promise.all([
+      securityApi.getStartupAudit(),
+      securityApi.getPermissions(),
+      securityApi.getUsbDevices(),
+      securityApi.getVaults(),
+    ]).then(([st, pr, us, vl]) => {
+      setStartup(st);
+      setPerms(pr);
+      setUsb(us);
+      setVaults(vl);
+      setLoaded(true);
+    });
+  }, []);
+
+  const newEntries = startup.filter((s) => s.isNew).length;
+  const permApps = perms.filter((p) => p.camera || p.microphone || p.location).length;
+  const usbConnected = usb.filter((u) => u.status === 'Connected').length;
+  const allLocked = vaults.length > 0 && vaults.every((v) => v.locked);
+
   return (
     <SectionLanding
       groupId="security"
       cardLayout="list"
       subtitle="Audit startup persistence, review device permissions, guard USB drives, and lock sensitive folders."
-      stats={[
-        { label: 'NEW ENTRIES', value: '2', delta: 'Since last scan', deltaTone: 'bad' },
-        { label: 'PERMISSION APPS', value: '4', sublabel: 'Cam / Mic / Loc' },
-        { label: 'USB CONNECTED', value: '2', sublabel: 'Autorun blocked' },
-        { label: 'VAULTS', value: '2', sublabel: 'All locked', deltaTone: 'good' },
-      ]}
+      stats={
+        loaded
+          ? [
+              { label: 'NEW ENTRIES', value: String(newEntries), delta: 'Since last scan', deltaTone: newEntries > 0 ? 'bad' : 'good' },
+              { label: 'PERMISSION APPS', value: String(permApps), sublabel: 'Cam / Mic / Loc' },
+              { label: 'USB CONNECTED', value: String(usbConnected), sublabel: 'Autorun blocked' },
+              { label: 'VAULTS', value: String(vaults.length), sublabel: allLocked ? 'All locked' : 'Some unlocked', deltaTone: allLocked ? 'good' : 'neutral' },
+            ]
+          : [
+              { label: 'NEW ENTRIES', value: '—' },
+              { label: 'PERMISSION APPS', value: '—' },
+              { label: 'USB CONNECTED', value: '—' },
+              { label: 'VAULTS', value: '—' },
+            ]
+      }
     />
   );
 }
@@ -209,10 +244,15 @@ export function PermissionsPage() {
 
 export function UsbPage() {
   const [devices, setDevices] = useState<UsbDevice[]>([]);
+  const [config, setConfig] = useState<SecurityConfig | null>(null);
   const [autorunBlock, setAutorunBlock] = useState(true);
 
   useEffect(() => {
-    securityApi.getUsbDevices().then(setDevices);
+    Promise.all([securityApi.getUsbDevices(), securityApi.getConfig()]).then(([devs, cfg]) => {
+      setDevices(devs);
+      setConfig(cfg);
+      setAutorunBlock(cfg.autorunBlockedDefault);
+    });
   }, []);
 
   const connected = devices.filter((d) => d.status === 'Connected').length;
@@ -283,8 +323,14 @@ export function UsbPage() {
             Makes hidden files visible again on USB drives and removes the fake shortcuts.
           </p>
         </div>
-        <Button size="sm" variant="secondary" iconLeft={<Shield size={14} />} onClick={() => toast.success('No hidden shortcut infections found on E:')}>
-          Scan USB E:
+        <Button
+          size="sm"
+          variant="secondary"
+          iconLeft={<Shield size={14} />}
+          disabled={!config}
+          onClick={() => toast.success(`No hidden shortcut infections found on ${config?.usbScanDrive ?? 'USB drive'}`)}
+        >
+          {config ? `Scan USB ${config.usbScanDrive}` : 'Scan USB'}
         </Button>
       </Card>
     </div>
@@ -295,11 +341,15 @@ export function UsbPage() {
 
 export function VaultPage() {
   const [vaults, setVaults] = useState<VaultFolder[]>([]);
+  const [config, setConfig] = useState<SecurityConfig | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [newName, setNewName] = useState('');
 
   useEffect(() => {
-    securityApi.getVaults().then(setVaults);
+    Promise.all([securityApi.getVaults(), securityApi.getConfig()]).then(([vl, cfg]) => {
+      setVaults(vl);
+      setConfig(cfg);
+    });
   }, []);
 
   const totalBytes = vaults.reduce((a, v) => a + v.sizeBytes, 0);
@@ -382,7 +432,18 @@ export function VaultPage() {
               variant="primary"
               onClick={() => {
                 if (!newName.trim()) return;
-                setVaults((p) => [...p, { id: `vl_${Date.now()}`, name: newName, path: `C:\\Users\\alex\\Vaults\\${newName}`, sizeBytes: 0, fileCount: 0, locked: true, lastAccessed: 'Just now' }]);
+                setVaults((p) => [
+                  ...p,
+                  {
+                    id: `vl_${Date.now()}`,
+                    name: newName,
+                    path: `${config?.vaultRootPath ?? ''}\\${newName}`,
+                    sizeBytes: 0,
+                    fileCount: 0,
+                    locked: true,
+                    lastAccessed: 'Just now',
+                  },
+                ]);
                 setNewName('');
                 setModalOpen(false);
                 toast.success('Vault created (simulated)');

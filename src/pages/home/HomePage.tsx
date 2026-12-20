@@ -7,10 +7,12 @@ import { Button, Card, Pill } from '../../components/ui';
 import { GaugeArc, SegmentBars, StatTile } from '../../components/data';
 import { storageApi } from '../../api/storage';
 import { automationApi } from '../../api/automation';
+import { networkApi } from '../../api/network';
+import { sysinfoApi } from '../../api/sysinfo';
 import { useTickerStore } from '../../store/ticker';
 import { toast } from '../../store/toasts';
 import { formatBytes } from '../../lib/format';
-import type { AlertItem, FolderSummary, StorageDayPoint } from '../../types';
+import type { AlertItem, BatteryInfo, DataBundleInfo, DriveInfo, FolderSummary, StorageDayPoint, SystemOverview } from '../../types';
 
 const STORAGE_CATEGORY_COLORS = {
   apps: 'var(--storage-apps)',
@@ -32,6 +34,11 @@ export function HomePage() {
   const [days, setDays] = useState<StorageDayPoint[]>([]);
   const [folders, setFolders] = useState<FolderSummary[]>([]);
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
+  const [drive, setDrive] = useState<DriveInfo | null>(null);
+  const [cleanupOv, setCleanupOv] = useState<{ reclaimableBytes: number; freeDeltaWeekGB: number; reclaimDeltaGB: number } | null>(null);
+  const [bundle, setBundle] = useState<DataBundleInfo | null>(null);
+  const [overview, setOverview] = useState<SystemOverview | null>(null);
+  const [battery, setBattery] = useState<BatteryInfo | null>(null);
 
   const cpu = useTickerStore((s) => s.cpu);
   const ramPercent = useTickerStore((s) => s.ramPercent);
@@ -44,8 +51,17 @@ export function HomePage() {
   useEffect(() => {
     storageApi.getStorage30Days().then(setDays);
     storageApi.getLargestFolders().then(setFolders);
+    storageApi.getDrive('c').then(setDrive);
+    storageApi.getCleanupOverview().then(setCleanupOv);
+    networkApi.getDataBundle().then(setBundle);
+    sysinfoApi.getOverview().then(setOverview);
+    sysinfoApi.getBatteryInfo().then(setBattery);
     automationApi.getAlerts().then((list) => setAlerts(list.slice(0, 3)));
   }, []);
+
+  const batteryWh = battery ? (battery.fullChargeMWh / 1000).toFixed(1) : '';
+  const kicker = overview ? `${overview.deviceName} · ${overview.osShort}` : 'SYSTEM OVERVIEW';
+  const driveLetter = drive?.letter ?? '—';
 
   const segmentData = days.map((d) => ({
     label: d.label,
@@ -61,46 +77,46 @@ export function HomePage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        kicker="DESKTOP-ALEX-X1 · WINDOWS 11 PRO"
+        kicker={kicker}
         title="Overview"
         subtitle="Calm summary of disk capacity, live load, and items worth reviewing."
       />
 
-      <PageStateBoundary>
+      <PageStateBoundary loading={!drive || !overview || !cleanupOv || !bundle || !battery}>
         <div className="space-y-6">
           {/* Row 1: Headline KPI tiles */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <StatTile
               label="FREE SPACE"
-              value="41 GB"
-              sublabel="of 237 GB"
-              delta="-6.2 GB"
+              value={drive ? formatBytes(drive.freeBytes, 0) : '—'}
+              sublabel={drive ? `of ${formatBytes(drive.totalBytes, 0)}` : undefined}
+              delta={cleanupOv ? `${cleanupOv.freeDeltaWeekGB} GB` : undefined}
               deltaTone="bad"
               deltaCaption="vs last week"
             />
             <StatTile
               label="RECLAIMABLE"
-              value="18.4 GB"
+              value={cleanupOv ? formatBytes(cleanupOv.reclaimableBytes, 1) : '—'}
               sublabel="ready"
-              delta="+3.1 GB"
+              delta={cleanupOv ? `+${cleanupOv.reclaimDeltaGB} GB` : undefined}
               deltaTone="good"
               deltaCaption="since last clean"
             />
             <StatTile
               label="DATA TODAY"
-              value="2.1 GB"
+              value={bundle ? `${bundle.dailyBurnGB} GB` : '—'}
               sublabel="Wi-Fi"
-              delta="-14%"
-              deltaTone="good"
-              deltaCaption="vs daily avg"
+              delta={bundle ? `${Math.round((bundle.usedGB / bundle.capGB) * 100)}% cap` : undefined}
+              deltaTone="neutral"
+              deltaCaption="of monthly bundle"
             />
             <StatTile
               label="BATTERY HEALTH"
-              value="86%"
-              sublabel="46.8 Wh"
-              delta="-2%"
-              deltaTone="bad"
-              deltaCaption="this month"
+              value={overview ? `${overview.batteryHealth}%` : '—'}
+              sublabel={batteryWh ? `${batteryWh} Wh` : undefined}
+              delta={overview ? `${overview.batteryCycles} cycles` : undefined}
+              deltaTone="neutral"
+              deltaCaption="charge history"
             />
           </div>
 
@@ -118,7 +134,7 @@ export function HomePage() {
                       <ChevronRight size={12} className="transition-transform group-hover:translate-x-0.5" />
                     </div>
                     <div className="text-[15px] font-semibold text-[var(--text-primary)] mt-1 tabular-nums">
-                      196.0 GB used on C:
+                      {drive ? `${formatBytes(drive.usedBytes, 1)} used on ${drive.letter}` : '—'}
                       <span className="ml-2 text-xs font-normal text-[var(--text-secondary)] group-hover:text-[var(--text-primary)] transition-colors">
                         View breakdown →
                       </span>
@@ -158,7 +174,7 @@ export function HomePage() {
                   </span>
                 </div>
                 <div className="flex items-center justify-between py-2">
-                  <span className="text-[var(--text-secondary)]">Disk C:</span>
+                  <span className="text-[var(--text-secondary)]">Disk {driveLetter}</span>
                   <span className="font-mono text-xs tabular-nums text-[var(--text-primary)]">
                     {diskActive}% · {diskReadMBs} MB/s
                   </span>
@@ -300,7 +316,7 @@ export function HomePage() {
                 iconLeft={<ScanSearch size={14} />}
                 onClick={() => navigate('/storage/drives/c')}
               >
-                Scan C:
+                Scan {driveLetter}
               </Button>
               <Button
                 variant="secondary"

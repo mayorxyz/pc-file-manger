@@ -14,14 +14,16 @@ import { Button, Card, Input, Pill, Select, Toggle } from '../../components/ui';
 import { DataTable, NavCard } from '../../components/data';
 import { ConflictCompareModal } from '../../components/explorer/ExtraDialogs';
 import { TransferCard } from '../../components/explorer/TransferCard';
-import { useVfsStore } from '../../mock/files/vfs';
+import { useVfsStore } from '../../store/vfs';
 import { filesApi } from '../../api/files';
+import { storageApi } from '../../api/storage';
 import { formatBytes } from '../../lib/format';
 import { toast } from '../../store/toasts';
 import type {
   ArrangeBatch,
   ArrangePreviewItem,
   ArrangeRule,
+  DriveInfo,
   FileEntry,
   FileTag,
   SavedSearch,
@@ -31,24 +33,57 @@ import type {
 export { ExplorerPage } from './ExplorerPage';
 
 export function FilesLandingPage() {
+  const [drives, setDrives] = useState<DriveInfo[]>([]);
+  const [rules, setRules] = useState<ArrangeRule[]>([]);
+  const [searches, setSearches] = useState<SavedSearch[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const transfers = useVfsStore((s) => s.transfers);
+  const vfsNodes = useVfsStore((s) => s.nodes);
+
+  useEffect(() => {
+    Promise.all([
+      storageApi.getDrives(),
+      filesApi.getArrangeRules(),
+      filesApi.getSavedSearches(),
+    ]).then(([d, r, s]) => {
+      setDrives(d);
+      setRules(r);
+      setSearches(s);
+      setLoaded(true);
+    });
+  }, []);
+
+  const activeRules = rules.filter((r) => r.enabled).length;
+  const runningTransfers = transfers.filter((t) => t.status === 'Running');
+  const totalSpeed = runningTransfers.reduce((sum, t) => sum + t.speedMBs, 0);
+
   return (
     <SectionLanding
       groupId="files"
       cardLayout="list"
       subtitle="Browse tabs, search instantly, organize with tags, and run safe auto-arrange rules."
-      stats={[
-        { label: 'INDEXED FILES', value: '412K', sublabel: '3 drives' },
-        { label: 'ACTIVE RULES', value: '5', sublabel: 'Auto-arrange' },
-        { label: 'ACTIVE TRANSFERS', value: '2', sublabel: '220 MB/s' },
-        { label: 'SAVED SEARCHES', value: '7', sublabel: 'Instant index' },
-      ]}
+      stats={
+        loaded
+          ? [
+              { label: 'INDEXED FILES', value: vfsNodes.length.toLocaleString(), sublabel: `${drives.length} drives` },
+              { label: 'ACTIVE RULES', value: String(activeRules), sublabel: 'Auto-arrange' },
+              { label: 'ACTIVE TRANSFERS', value: String(runningTransfers.length), sublabel: runningTransfers.length ? `${Math.round(totalSpeed)} MB/s` : 'Idle' },
+              { label: 'SAVED SEARCHES', value: String(searches.length), sublabel: 'Instant index' },
+            ]
+          : [
+              { label: 'INDEXED FILES', value: '—' },
+              { label: 'ACTIVE RULES', value: '—' },
+              { label: 'ACTIVE TRANSFERS', value: '—' },
+              { label: 'SAVED SEARCHES', value: '—' },
+            ]
+      }
     />
   );
 }
 
 
 export function FileSearchPage() {
-  const [query, setQuery] = useState('invoice');
+  const [query, setQuery] = useState('');
   const [saved, setSaved] = useState<SavedSearch[]>([]);
   const [files, setFiles] = useState<FileEntry[]>([]);
 
@@ -170,13 +205,31 @@ export function CollectionsPage() {
 }
 
 export function ArrangeLandingPage() {
+  const [rules, setRules] = useState<ArrangeRule[]>([]);
+  const [preview, setPreview] = useState<ArrangePreviewItem[]>([]);
+  const [history, setHistory] = useState<ArrangeBatch[]>([]);
+
+  useEffect(() => {
+    Promise.all([
+      filesApi.getArrangeRules(),
+      filesApi.getArrangePreview(),
+      filesApi.getArrangeHistory(),
+    ]).then(([r, p, h]) => {
+      setRules(r);
+      setPreview(p);
+      setHistory(h);
+    });
+  }, []);
+
+  const activeCount = rules.filter((r) => r.enabled).length;
+
   return (
     <div className="space-y-6">
-      <PageHeader kicker="FILES" title="Auto-arrange" subtitle="3 rules active · Always previews before moving files." />
+      <PageHeader kicker="FILES" title="Auto-arrange" subtitle={`${activeCount} rules active · Always previews before moving files.`} />
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <NavCard icon={<Sparkles size={18} />} title="Rules" description="Enable, edit, and tune sorting templates" summary="3 active" to="/files/arrange/rules" />
-        <NavCard icon={<Search size={18} />} title="Dry-run preview" description="Inspect every planned move before applying" summary="4 pending" to="/files/arrange/preview" />
-        <NavCard icon={<Folder size={18} />} title="History & undo" description="Revert previous batch moves in one click" summary="3 batches" to="/files/arrange/history" />
+        <NavCard icon={<Sparkles size={18} />} title="Rules" description="Enable, edit, and tune sorting templates" summary={`${activeCount} active`} to="/files/arrange/rules" />
+        <NavCard icon={<Search size={18} />} title="Dry-run preview" description="Inspect every planned move before applying" summary={`${preview.length} pending`} to="/files/arrange/preview" />
+        <NavCard icon={<Folder size={18} />} title="History & undo" description="Revert previous batch moves in one click" summary={`${history.length} batches`} to="/files/arrange/history" />
       </div>
     </div>
   );
@@ -365,7 +418,7 @@ export function ArrangeRuleEditorPage() {
           ))}
         </div>
         <div className="text-xs font-mono text-[var(--text-secondary)] pt-2 border-t border-[var(--border-hairline)]">
-          Example: C:\Users\alex\Downloads\report.pdf → {rule.destinationTemplate.replace('{year}', '2026').replace('{month}', '12').replace('{ext}', 'pdf')}\report.pdf
+          Example: {rule.sourceFolder}\sample.pdf → {rule.destinationTemplate.replace('{year}', '2026').replace('{month}', '12').replace('{ext}', 'pdf')}\sample.pdf
         </div>
       </Card>
     </div>
@@ -380,12 +433,14 @@ export function ArrangePreviewPage() {
     filesApi.getArrangePreview().then(setItems);
   }, []);
 
+  const conflicts = items.filter((i) => i.conflict).length;
+
   return (
     <div className="space-y-6">
       <PageHeader
         kicker="AUTO-ARRANGE"
         title="Dry-run preview"
-        subtitle={`${items.length} planned moves · 1 conflict flagged.`}
+        subtitle={`${items.length} planned moves · ${conflicts} conflict${conflicts === 1 ? '' : 's'} flagged.`}
         actions={
           <>
             <Button variant="secondary" onClick={() => navigate('/files/arrange/rules')}>Cancel</Button>
@@ -485,7 +540,7 @@ export function TransfersPage() {
                   isLast={idx === jobs.length - 1}
                   onToggle={() => updateTransfer(j.id, { status: j.status === 'Running' ? 'Paused' : 'Running' })}
                   onRetry={() => {
-                    updateTransfer(j.id, { status: 'Running', errorMessage: undefined, speedMBs: 88 });
+                    updateTransfer(j.id, { status: 'Running', errorMessage: undefined, speedMBs: j.speedMBs });
                     toast.success('Resumed transfer', j.name);
                   }}
                   onMove={(direction) => reorderTransfer(j.id, direction)}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, FileArchive, Lock } from 'lucide-react';
 import { Button, Checkbox, ConfirmModal, Input, Modal, Pill, ProgressBar, Select } from '../ui';
-import { estimateCompressedSize, useVfsStore } from '../../mock/files/vfs';
+import { estimateCompressedSize, useVfsStore } from '../../store/vfs';
 import { filesApi } from '../../api/files';
 import { formatBytes } from '../../lib/format';
 import { toast } from '../../store/toasts';
@@ -222,7 +222,7 @@ export function CompressModal({
             <div className="space-y-1.5">
               <div className="flex justify-between font-mono text-[11px] text-[var(--text-secondary)]">
                 <span>Adding {items.length} files…</span>
-                <span>{progress}% · 94 MB/s</span>
+                <span>{progress}%</span>
               </div>
               <ProgressBar value={progress} />
             </div>
@@ -262,6 +262,11 @@ export function ExtractModal({
   const [overwrite, setOverwrite] = useState('ask');
   const [password, setPassword] = useState('');
   const [pwError, setPwError] = useState<string | null>(null);
+  const [demoPassword, setDemoPassword] = useState('');
+
+  useEffect(() => {
+    filesApi.getExplorerMetadata().then((m) => setDemoPassword(m.demoExtractPasswordHint));
+  }, []);
 
   useEffect(() => {
     if (open) {
@@ -275,8 +280,8 @@ export function ExtractModal({
   if (!archive) return null;
 
   const handleExtract = () => {
-    if (archive.encrypted && password !== 'demo123') {
-      setPwError('Incorrect password. Hint for mock demo: demo123');
+    if (archive.encrypted && password !== demoPassword) {
+      setPwError(`Incorrect password. Hint for mock demo: ${demoPassword}`);
       return;
     }
     const res = extract(archive.id, dest, selectedChildIds, createSubfolder);
@@ -321,7 +326,12 @@ export function ExtractModal({
             <div className="flex items-center gap-1.5 text-xs font-medium">
               <Lock size={13} /> Password required (AES-256)
             </div>
-            <Input type="password" value={password} onChange={(e) => { setPassword(e.target.value); setPwError(null); }} placeholder="Enter archive password (demo123)" />
+            <Input
+              type="password"
+              value={password}
+              onChange={(e) => { setPassword(e.target.value); setPwError(null); }}
+              placeholder={demoPassword ? `Enter archive password (${demoPassword})` : 'Enter archive password'}
+            />
             {pwError && <div className="text-[11px] text-[var(--status-crit)]">{pwError}</div>}
           </div>
         )}

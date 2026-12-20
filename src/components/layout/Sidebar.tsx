@@ -8,7 +8,12 @@ import { SegmentedProgress } from '../explorer/SegmentedProgress';
 import { IconButton } from '../ui/IconButton';
 import { KbdChip } from '../ui/KbdChip';
 import { toast } from '../../store/toasts';
-import { mockAlerts } from '../../mock/domains';
+import { automationApi } from '../../api/automation';
+import { storageApi } from '../../api/storage';
+import { appsApi } from '../../api/apps';
+import { useVfsStore } from '../../store/vfs';
+import { GB } from '../../lib/format';
+import type { AlertItem, DriveInfo } from '../../types';
 
 /* Glass look for the selected item: translucent gradient, light top edge,
    dark bottom edge, and a soft drop shadow so it looks raised. */
@@ -49,16 +54,38 @@ export function Sidebar() {
   const setElevation = useUiStore((s) => s.setElevation);
 
   const [notifOpen, setNotifOpen] = useState(false);
-  const [alerts, setAlerts] = useState(mockAlerts);
+  const [alerts, setAlerts] = useState<AlertItem[]>([]);
+  const [primaryDrive, setPrimaryDrive] = useState<DriveInfo | null>(null);
+  const [cleanupBadge, setCleanupBadge] = useState<string | undefined>(undefined);
+  const [updatesBadge, setUpdatesBadge] = useState<string | undefined>(undefined);
+  const runningTransfers = useVfsStore((s) => s.transfers.filter((t) => t.status === 'Running').length);
   const [notifPos, setNotifPos] = useState({ top: 0, left: 0 });
   const notifBtnRef = useRef<HTMLButtonElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
   const unread = alerts.filter((a) => !a.read).length;
 
-  // Disk card numbers
-  const diskUsed = 196;
-  const diskTotal = 237;
-  const diskPct = Math.round((diskUsed / diskTotal) * 100);
+  useEffect(() => {
+    automationApi.getAlerts().then(setAlerts);
+    storageApi.getDrive('c').then(setPrimaryDrive);
+    storageApi.getCleanupOverview().then((ov) => setCleanupBadge(`${Math.floor(ov.reclaimableBytes / GB)}G`));
+    appsApi.getInstalled().then((apps) => {
+      const pending = apps.filter((a) => a.hasUpdate).length;
+      setUpdatesBadge(pending > 0 ? String(pending) : undefined);
+    });
+  }, []);
+
+  const dynamicBadges: Record<string, string | undefined> = {
+    cleanup: cleanupBadge,
+    transfers: runningTransfers > 0 ? String(runningTransfers) : undefined,
+    updates: updatesBadge,
+  };
+
+  // Disk card numbers derived from primary drive API data
+  const diskUsed = primaryDrive ? Math.round(primaryDrive.usedBytes / GB) : 0;
+  const diskTotal = primaryDrive ? Math.round(primaryDrive.totalBytes / GB) : 0;
+  const diskFree = primaryDrive ? Math.round(primaryDrive.freeBytes / GB) : 0;
+  const diskLetter = primaryDrive?.letter ?? '—';
+  const diskPct = diskTotal > 0 ? Math.round((diskUsed / diskTotal) * 100) : 0;
   const diskTone = diskPct >= 90 ? 'crit' : diskPct >= 75 ? 'warn' : 'good';
   const diskColor =
     diskTone === 'crit'
@@ -275,9 +302,9 @@ export function Sidebar() {
                       >
                         {subActive && <GlassShine />}
                         <span className="relative truncate">{item.label}</span>
-                        {item.badge && (
+                        {(dynamicBadges[item.id] ?? item.badge) && (
                           <span className="relative font-mono text-[10px] text-[var(--text-secondary)] bg-[var(--bg-surface)] border border-[var(--border-hairline)] px-1.5 py-px rounded-full shrink-0 tabular-nums">
-                            {item.badge}
+                            {dynamicBadges[item.id] ?? item.badge}
                           </span>
                         )}
                       </Link>
@@ -299,11 +326,13 @@ export function Sidebar() {
           >
             <div className="flex items-baseline justify-between gap-2 mb-1.5 text-[11px]">
               <span className="text-[var(--text-secondary)] whitespace-nowrap">
-                Drive C:
-                <span className="ml-1 text-[var(--text-tertiary)] tabular-nums">{diskUsed}/{diskTotal} GB</span>
+                Drive {diskLetter}
+                {primaryDrive && (
+                  <span className="ml-1 text-[var(--text-tertiary)] tabular-nums">{diskUsed}/{diskTotal} GB</span>
+                )}
               </span>
               <span className="font-medium tabular-nums whitespace-nowrap" style={{ color: diskColor }}>
-                {diskTotal - diskUsed} GB free
+                {primaryDrive ? `${diskFree} GB free` : '—'}
               </span>
             </div>
             <SegmentedProgress value={diskPct} tone={diskTone} segments={20} />
@@ -338,7 +367,7 @@ export function Sidebar() {
         <div className="p-2 border-t border-[var(--border-hairline)] flex flex-col items-center gap-2">
           <Link
             to="/storage/drives/c"
-            title={`Drive C: ${diskTotal - diskUsed} GB free of ${diskTotal} GB`}
+            title={primaryDrive ? `Drive ${diskLetter} ${diskFree} GB free of ${diskTotal} GB` : 'Drive status'}
             className="relative w-10 h-10 overflow-hidden rounded-[var(--radius-control)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] transition-colors flex items-center justify-center text-[11px] font-medium tabular-nums"
             style={{ color: diskColor }}
           >

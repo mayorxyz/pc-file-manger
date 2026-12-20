@@ -2,6 +2,7 @@ import type {
   ArrangeBatch,
   ArrangePreviewItem,
   ArrangeRule,
+  ExplorerMetadata,
   FileEntry,
   FileTag,
   SavedSearch,
@@ -643,3 +644,44 @@ export const mockTransferJobs: TransferJob[] = [
     verifyAfterCopy: true,
   },
 ];
+
+export const mockExplorerMetadata: ExplorerMetadata = {
+  defaultTabs: [
+    { id: 't1', path: 'C:\\Users\\Mayor\\Documents' },
+    { id: 't2', path: 'C:\\Users\\Mayor\\Downloads' },
+  ],
+  defaultNewTabPath: 'C:\\Users\\Mayor\\Projects',
+  defaultOtherPanePath: 'D:\\Backup',
+  defaultDesktopPath: 'C:\\Users\\Mayor\\Desktop',
+  defaultUsbPath: 'E:\\',
+  defaultStressPath: 'C:\\Users\\Mayor\\Projects\\stress_5000',
+  defaultDocsPath: 'C:\\Users\\Mayor\\Documents',
+  defaultNewerThanDate: '2026-12-10',
+  availableTags: ['Work', 'Finance', 'Media', 'Dev', 'Backup', 'Review', 'Urgent'],
+  quickOpenApps: ['Notepad', 'VS Code', 'Photos', 'Media Player'],
+  allOpenApps: ['Notepad', 'VS Code', 'Photos', 'Media Player', 'Edge', 'Excel', '7-Zip File Manager', 'Terminal'],
+  comparePairs: [
+    { label: 'release_notes_v2.md ↔ release_notes_v2 (backup).md', left: 'C:\\Users\\Mayor\\Documents\\release_notes_v2.md', right: 'D:\\Backup\\release_notes_v2.md' },
+    { label: 'app_config.json ↔ settings_staging.json', left: 'C:\\Users\\Mayor\\Projects\\diskpilot\\app_config.json', right: 'C:\\Users\\Mayor\\Projects\\diskpilot\\settings_staging.json' },
+  ],
+  fileOwner: 'DESKTOP-ALEX-X1\\Mayor',
+  exifAuthor: 'Mayor Workstation · DiskPilot',
+  demoPin: '482 910',
+  demoExtractPasswordHint: 'demo123',
+  defaultHost: 'nas.office.local',
+  defaultUsername: 'mayor',
+  defaultUserRoot: 'C:\\Users\\Mayor',
+  defaultNewFolderName: 'New folder',
+  shellVersions: {
+    node: 'v22.12.0',
+    npm: '10.9.2',
+    python: 'Python 3.12.8',
+    powershell: 'Windows PowerShell 7.4',
+    wsl: 'Ubuntu 24.04 LTS',
+  },
+  previousVersionTemplates: [
+    { id: 'v1', time: '2026-12-18 17:40', sizeFactor: 0.96 },
+    { id: 'v2', time: '2026-12-15 11:12', sizeFactor: 0.89 },
+    { id: 'v3', time: '2026-12-08 09:05', sizeFactor: 0.81 },
+  ],
+};

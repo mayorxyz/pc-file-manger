@@ -18,16 +18,35 @@ import { PageHeader } from '../../components/layout/PageHeader';
 import { PageStateBoundary } from '../../components/layout/DevStatePanel';
 import { SectionLanding } from '../_shared/SectionLanding';
 import { Button, Card, ConfirmModal, Pill } from '../../components/ui';
-import { DataTable, GaugeArc, KeyValueList, StatTile, TrendLineChart, UsageBar } from '../../components/data';
+import { DataTable, GaugeArc, KeyValueList, SegmentBars, StatTile, TrendLineChart, UsageBar } from '../../components/data';
 import { SegmentedProgress } from '../../components/explorer/SegmentedProgress';
 import { sysinfoApi } from '../../api/sysinfo';
 import { perfApi } from '../../api/perf';
 import { useTickerStore } from '../../store/ticker';
 import { toast } from '../../store/toasts';
 import { formatMB } from '../../lib/format';
-import type { DriveInfo, HardwareLogEvent, ProcessItem } from '../../types';
+import type {
+  BatteryCyclePoint,
+  BatteryInfo,
+  BiosSettingItem,
+  BiosVendorKey,
+  DisplayDevice,
+  DriveInfo,
+  HardwareLogEvent,
+  MemorySlotInfo,
+  ProcessItem,
+  SystemOverview,
+  UpgradeItem,
+  Win11CheckItem,
+} from '../../types';
 
 export function SystemLandingPage() {
+  const [overview, setOverview] = useState<SystemOverview | null>(null);
+
+  useEffect(() => {
+    sysinfoApi.getOverview().then(setOverview);
+  }, []);
+
   return (
     <SectionLanding
       groupId="system"
@@ -37,29 +56,54 @@ export function SystemLandingPage() {
         <Card className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <div className="font-mono-label">MY PC</div>
-            <div className="text-[20px] font-semibold mt-1">DESKTOP-ALEX-X1 · ThinkPad X1 Carbon Gen 11</div>
-            <div className="text-xs text-[var(--text-secondary)] mt-0.5">Windows 11 Pro 24H2 (Build 26100.2605) · Uptime 6h 25m</div>
+            {overview ? (
+              <>
+                <div className="text-[20px] font-semibold mt-1">
+                  {overview.deviceName} · {overview.model}
+                </div>
+                <div className="text-xs text-[var(--text-secondary)] mt-0.5">
+                  {overview.os} (Build {overview.build}) · Uptime {overview.uptime}
+                </div>
+              </>
+            ) : (
+              <div className="text-sm text-[var(--text-tertiary)] mt-1">Loading hardware summary…</div>
+            )}
           </div>
           <Pill tone="healthy">All hardware nominal</Pill>
         </Card>
       }
-      stats={[
-        { label: 'BATTERY', value: '86%', sublabel: '214 cycles' },
-        { label: 'SSD WEAR', value: '4%', sublabel: '18.4 TB written' },
-        { label: 'MEMORY', value: '16 GB', sublabel: 'LPDDR5-6400' },
-        { label: 'TEMPS', value: '41 °C', delta: 'Normal', deltaTone: 'good' },
-      ]}
+      stats={
+        overview
+          ? [
+              { label: 'BATTERY', value: `${overview.batteryHealth}%`, sublabel: `${overview.batteryCycles} cycles` },
+              { label: 'SSD WEAR', value: `${overview.ssdWear}%`, sublabel: `${overview.ssdTbwWritten} TB written` },
+              { label: 'MEMORY', value: `${overview.memoryInstalledGB} GB`, sublabel: overview.memoryShort },
+              { label: 'TEMPS', value: `${overview.tempsC} °C`, delta: overview.tempsStatus, deltaTone: 'good' },
+            ]
+          : [
+              { label: 'BATTERY', value: '—' },
+              { label: 'SSD WEAR', value: '—' },
+              { label: 'MEMORY', value: '—' },
+              { label: 'TEMPS', value: '—' },
+            ]
+      }
     />
   );
 }
 
 export function SystemOverviewPage() {
+  const [overview, setOverview] = useState<SystemOverview | null>(null);
+
+  useEffect(() => {
+    sysinfoApi.getOverview().then(setOverview);
+  }, []);
+
   return (
     <div className="space-y-6">
       <PageHeader
         kicker="SYSTEM REPORT"
         title="My PC"
-        subtitle="Exportable specification sheet for DESKTOP-ALEX-X1."
+        subtitle={overview ? `Exportable specification sheet for ${overview.deviceName}.` : 'Exportable specification sheet.'}
         actions={
           <div className="flex items-center gap-2">
             <Button size="sm" variant="secondary" iconLeft={<Copy size={13} />} onClick={() => toast.success('Copied spec sheet')}>Copy</Button>
@@ -68,30 +112,51 @@ export function SystemOverviewPage() {
           </div>
         }
       />
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Card className="space-y-3">
-          <div className="font-mono-label">SYSTEM & OS</div>
-          <KeyValueList items={[{ key: 'Device name', value: 'DESKTOP-ALEX-X1', mono: true }, { key: 'Model', value: 'ThinkPad X1 Carbon Gen 11' }, { key: 'OS', value: 'Windows 11 Pro 24H2' }, { key: 'Build', value: '26100.2605', mono: true }]} />
-        </Card>
-        <Card className="space-y-3">
-          <div className="font-mono-label">PROCESSOR & MEMORY</div>
-          <KeyValueList items={[{ key: 'CPU', value: 'Intel Core i7-1365U' }, { key: 'Cores / Threads', value: '10 / 12', mono: true }, { key: 'Installed RAM', value: '16 GB LPDDR5-6400', mono: true }, { key: 'Max supported', value: '32 GB', mono: true }]} />
-        </Card>
-        <Card className="space-y-3">
-          <div className="font-mono-label">GRAPHICS & DISPLAY</div>
-          <KeyValueList items={[{ key: 'GPU', value: 'Intel Iris Xe Graphics' }, { key: 'Driver', value: '32.0.101.6129', mono: true }, { key: 'Primary panel', value: '1920 × 1200 @ 60 Hz', mono: true }]} />
-        </Card>
-        <Card className="space-y-3">
-          <div className="font-mono-label">FIRMWARE & SECURITY</div>
-          <KeyValueList items={[{ key: 'BIOS version', value: 'N3XET52W (v1.24)', mono: true }, { key: 'Boot mode', value: 'UEFI', mono: true }, { key: 'Secure Boot', value: 'Enabled' }, { key: 'TPM', value: '2.0', mono: true }]} />
-        </Card>
-      </div>
+      <PageStateBoundary>
+        {!overview ? (
+          <Card className="py-12 text-center text-xs text-[var(--text-tertiary)]">Loading specifications…</Card>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <Card className="space-y-3">
+              <div className="font-mono-label">SYSTEM & OS</div>
+              <KeyValueList items={[{ key: 'Device name', value: overview.deviceName, mono: true }, { key: 'Model', value: overview.model }, { key: 'OS', value: overview.os }, { key: 'Build', value: overview.build, mono: true }]} />
+            </Card>
+            <Card className="space-y-3">
+              <div className="font-mono-label">PROCESSOR & MEMORY</div>
+              <KeyValueList items={[{ key: 'CPU', value: overview.cpu }, { key: 'Cores / Threads', value: overview.cpuCoresLabel, mono: true }, { key: 'Installed RAM', value: overview.memory, mono: true }, { key: 'Max supported', value: `${overview.memoryMaxGB} GB`, mono: true }]} />
+            </Card>
+            <Card className="space-y-3">
+              <div className="font-mono-label">GRAPHICS & DISPLAY</div>
+              <KeyValueList items={[{ key: 'GPU', value: overview.gpu }, { key: 'Driver', value: overview.gpuDriver, mono: true }, { key: 'Primary panel', value: overview.primaryPanel, mono: true }]} />
+            </Card>
+            <Card className="space-y-3">
+              <div className="font-mono-label">FIRMWARE & SECURITY</div>
+              <KeyValueList items={[{ key: 'BIOS version', value: overview.biosVersion, mono: true }, { key: 'Boot mode', value: overview.bootMode, mono: true }, { key: 'Secure Boot', value: overview.secureBoot }, { key: 'TPM', value: overview.tpmVersion, mono: true }]} />
+            </Card>
+          </div>
+        )}
+      </PageStateBoundary>
     </div>
   );
 }
 
 export function FirmwarePage() {
   const [confirmMode, setConfirmMode] = useState<'bios' | 'boot' | null>(null);
+  const [overview, setOverview] = useState<SystemOverview | null>(null);
+  const [biosSettings, setBiosSettings] = useState<BiosSettingItem[]>([]);
+  const [vendorKeys, setVendorKeys] = useState<BiosVendorKey[]>([]);
+
+  useEffect(() => {
+    Promise.all([
+      sysinfoApi.getOverview(),
+      sysinfoApi.getBiosSettings(),
+      sysinfoApi.getBiosVendorKeys(),
+    ]).then(([ov, settings, keys]) => {
+      setOverview(ov);
+      setBiosSettings(settings);
+      setVendorKeys(keys);
+    });
+  }, []);
 
   return (
     <div className="space-y-6">
@@ -99,18 +164,22 @@ export function FirmwarePage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <Card className="lg:col-span-6 space-y-3">
           <div className="font-mono-label">FIRMWARE DETAILS</div>
-          <KeyValueList
+          {overview ? (
+            <KeyValueList
             items={[
-              { key: 'Vendor', value: 'Lenovo' },
-              { key: 'Version', value: 'N3XET52W (v1.24)', mono: true },
-              { key: 'Release date', value: '2026-08-04', mono: true },
-              { key: 'SMBIOS', value: '3.5', mono: true },
-              { key: 'Boot mode', value: 'UEFI', mono: true },
-              { key: 'Secure Boot', value: 'Enabled' },
-              { key: 'TPM version', value: '2.0', mono: true },
-              { key: 'Virtualization (VT-x)', value: 'Enabled' },
+              { key: 'Vendor', value: overview.biosVendor },
+              { key: 'Version', value: overview.biosVersion, mono: true },
+              { key: 'Release date', value: overview.biosReleaseDate, mono: true },
+              { key: 'SMBIOS', value: overview.smbiosVersion, mono: true },
+              { key: 'Boot mode', value: overview.bootMode, mono: true },
+              { key: 'Secure Boot', value: overview.secureBoot },
+              { key: 'TPM version', value: overview.tpmVersion, mono: true },
+              { key: 'Virtualization (VT-x)', value: overview.vtX },
             ]}
           />
+          ) : (
+            <div className="py-8 text-center text-xs text-[var(--text-tertiary)]">Loading firmware details…</div>
+          )}
         </Card>
 
         <Card className="lg:col-span-6 space-y-4">
@@ -136,13 +205,7 @@ export function FirmwarePage() {
       <Card className="space-y-3">
         <div className="font-mono-label">RECOMMENDED BIOS SETTINGS</div>
         <div className="divide-y divide-[var(--border-hairline)]">
-          {[
-            { name: 'Secure Boot', state: 'Enabled', ok: true, note: 'Verifies OS bootloader signatures to block rootkits before Windows starts.' },
-            { name: 'TPM 2.0 (PTT)', state: 'Enabled', ok: true, note: 'Required for BitLocker encryption keys and Windows 11 security features.' },
-            { name: 'Virtualization (VT-x / VT-d)', state: 'Enabled', ok: true, note: 'Accelerates Docker Desktop, WSL 2, and Hyper-V isolation.' },
-            { name: 'Fast Boot', state: 'Enabled', ok: true, note: 'Skips redundant RAM and legacy device checks during cold start.' },
-            { name: 'Wake on LAN', state: 'Disabled', ok: false, note: 'Consider leaving disabled on battery-powered laptops to minimize standby drain.' },
-          ].map((item) => (
+          {biosSettings.map((item) => (
             <div key={item.name} className="py-3 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-start gap-2.5 min-w-0">
                 <CheckCircle2 size={15} className={item.ok ? 'text-[var(--status-good)] shrink-0 mt-0.5' : 'text-[var(--text-tertiary)] shrink-0 mt-0.5'} />
@@ -160,13 +223,7 @@ export function FirmwarePage() {
       <Card className="space-y-3">
         <div className="font-mono-label">MANUFACTURER KEY CHEAT SHEET</div>
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 text-xs">
-          {[
-            { brand: 'Lenovo', key: 'F1 / F2' },
-            { brand: 'Dell', key: 'F2 / F12' },
-            { brand: 'HP', key: 'F10 / Esc' },
-            { brand: 'ASUS', key: 'F2 / Del' },
-            { brand: 'MSI', key: 'Del / F11' },
-          ].map((b) => (
+          {vendorKeys.map((b) => (
             <div key={b.brand} className="p-3 rounded-[var(--radius-control)] bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)]">
               <div className="text-[var(--text-secondary)]">{b.brand}</div>
               <div className="font-mono font-medium mt-1">{b.key}</div>
@@ -188,140 +245,123 @@ export function FirmwarePage() {
 }
 
 export function CpuInfoPage() {
+  const [overview, setOverview] = useState<SystemOverview | null>(null);
+
+  useEffect(() => {
+    sysinfoApi.getOverview().then(setOverview);
+  }, []);
+
   return (
     <div className="space-y-6">
-      <PageHeader kicker="SYSTEM" title="Processor" subtitle="Intel Core i7-1365U (Raptor Lake-U)" />
+      <PageHeader kicker="SYSTEM" title="Processor" subtitle={overview?.cpu ?? 'Loading processor info…'} />
       <Card>
-        <KeyValueList
-          columns={2}
-          items={[
-            { key: 'Cores / Threads', value: '10 (2P + 8E) / 12', mono: true },
-            { key: 'Base / Boost', value: '1.8 GHz / 5.2 GHz', mono: true },
-            { key: 'L1 / L2 / L3 cache', value: '928 KB / 9.5 MB / 12 MB', mono: true },
-            { key: 'Socket', value: 'BGA1744', mono: true },
-            { key: 'TDP', value: '15 W', mono: true },
-            { key: 'Virtualization', value: 'VT-x · VT-d' },
-          ]}
-        />
+        {overview ? (
+          <KeyValueList
+            columns={2}
+            items={[
+              { key: 'Cores / Threads', value: overview.cpuCoresLabel, mono: true },
+              { key: 'Base / Boost', value: overview.cpuBaseBoost, mono: true },
+              { key: 'L1 / L2 / L3 cache', value: overview.cpuCache, mono: true },
+              { key: 'Socket', value: overview.cpuSocket, mono: true },
+              { key: 'TDP', value: overview.cpuTdp, mono: true },
+              { key: 'Virtualization', value: overview.cpuVirt },
+            ]}
+          />
+        ) : (
+          <div className="py-8 text-center text-xs text-[var(--text-tertiary)]">Loading processor specs…</div>
+        )}
       </Card>
     </div>
   );
 }
 
 export function MemoryInfoPage() {
+  const [overview, setOverview] = useState<SystemOverview | null>(null);
+  const [slots, setSlots] = useState<MemorySlotInfo[]>([]);
+
+  useEffect(() => {
+    Promise.all([sysinfoApi.getOverview(), sysinfoApi.getMemorySlots()]).then(([ov, sl]) => {
+      setOverview(ov);
+      setSlots(sl);
+    });
+  }, []);
+
   return (
     <div className="space-y-6">
-      <PageHeader kicker="SYSTEM" title="Memory" subtitle="16 GB installed · 1 of 2 slots populated (max 32 GB)." />
+      <PageHeader
+        kicker="SYSTEM"
+        title="Memory"
+        subtitle={overview?.memorySlotsSummary ?? 'Loading memory slot status…'}
+      />
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Link
-          to="/system/memory/slot-a"
-          className="group block bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[var(--radius-card)] p-5 space-y-3 transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-mono-label">SLOT A (SODIMM)</span>
-            <div className="flex items-center gap-2">
-              <Pill tone="healthy">Filled</Pill>
-              <ChevronRight
-                size={15}
-                className="text-[var(--text-tertiary)] transition-all group-hover:translate-x-0.5 group-hover:text-[var(--text-primary)]"
-              />
+        {slots.map((slot) => (
+          <Link
+            key={slot.id}
+            to={`/system/memory/${slot.id}`}
+            className={`group block bg-[var(--bg-surface)] border ${
+              slot.filled ? 'border-[var(--border-hairline)]' : 'border-dashed border-[var(--border-hairline)]'
+            } rounded-[var(--radius-card)] p-5 space-y-3 transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]`}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono-label">{slot.slot} (SODIMM)</span>
+              <div className="flex items-center gap-2">
+                <Pill tone={slot.filled ? 'healthy' : 'idle'}>{slot.filled ? 'Filled' : 'Empty'}</Pill>
+                <ChevronRight
+                  size={15}
+                  className="text-[var(--text-tertiary)] transition-all group-hover:translate-x-0.5 group-hover:text-[var(--text-primary)]"
+                />
+              </div>
             </div>
-          </div>
-          <div className="text-[22px] font-medium tabular-nums">16 GB DDR4-3200</div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="font-mono text-xs text-[var(--text-secondary)]">Samsung · M471A2K43DB1</div>
-            <span className="text-[11px] text-[var(--text-tertiary)] transition-colors group-hover:text-[var(--text-primary)]">
-              View module details
-            </span>
-          </div>
-        </Link>
-        <Link
-          to="/system/memory/slot-b"
-          className="group block bg-[var(--bg-surface)] border border-dashed border-[var(--border-hairline)] rounded-[var(--radius-card)] p-5 space-y-3 transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-mono-label">SLOT B (SODIMM)</span>
-            <div className="flex items-center gap-2">
-              <Pill tone="idle">Empty</Pill>
-              <ChevronRight
-                size={15}
-                className="text-[var(--text-tertiary)] transition-all group-hover:translate-x-0.5 group-hover:text-[var(--text-primary)]"
-              />
+            <div className={`text-[22px] font-medium tabular-nums ${slot.filled ? '' : 'text-[var(--text-tertiary)]'}`}>
+              {slot.specLabel}
             </div>
-          </div>
-          <div className="text-[22px] font-medium tabular-nums text-[var(--text-tertiary)]">Available</div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="text-xs text-[var(--text-secondary)]">Supports up to 16 GB DDR4-3200</div>
-            <span className="text-[11px] text-[var(--text-tertiary)] transition-colors group-hover:text-[var(--text-primary)]">
-              View slot details
-            </span>
-          </div>
-        </Link>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className={`${slot.filled ? 'font-mono ' : ''}text-xs text-[var(--text-secondary)]`}>
+                {slot.vendorSummary}
+              </div>
+              <span className="text-[11px] text-[var(--text-tertiary)] transition-colors group-hover:text-[var(--text-primary)]">
+                {slot.actionLabel}
+              </span>
+            </div>
+          </Link>
+        ))}
       </div>
     </div>
   );
 }
 
-const MEMORY_SLOTS = {
-  'slot-a': {
-    slot: 'SLOT A',
-    title: 'Slot A · 16 GB DDR4-3200',
-    subtitle: 'Samsung M471A2K43DB1 · occupied SODIMM slot',
-    filled: true,
-    otherId: 'slot-b',
-    otherTitle: 'Slot B (empty)',
-    module: [
-      { key: 'Slot', value: 'Slot A (SODIMM)' },
-      { key: 'Status', value: 'Filled' },
-      { key: 'Form factor', value: 'DDR4 SODIMM (260-pin)', mono: true },
-      { key: 'Capacity', value: '16 GB', mono: true },
-      { key: 'Speed', value: 'DDR4-3200 (PC4-25600)', mono: true },
-      { key: 'Manufacturer', value: 'Samsung' },
-      { key: 'Part number', value: 'M471A2K43DB1', mono: true },
-      { key: 'Rank / voltage', value: '1Rx8 · 1.2 V', mono: true },
-      { key: 'Installed', value: '2026-04-11', mono: true },
-      { key: 'Channel', value: 'Single-channel (Slot B empty)' },
-    ],
-  },
-  'slot-b': {
-    slot: 'SLOT B',
-    title: 'Slot B · Empty',
-    subtitle: 'Available SODIMM slot · supports up to 16 GB DDR4-3200',
-    filled: false,
-    otherId: 'slot-a',
-    otherTitle: 'Slot A (filled)',
-    module: [
-      { key: 'Slot', value: 'Slot B (SODIMM)' },
-      { key: 'Status', value: 'Empty' },
-      { key: 'Form factor', value: 'DDR4 SODIMM (260-pin)', mono: true },
-      { key: 'Max capacity', value: '16 GB', mono: true },
-      { key: 'Supported speed', value: 'DDR4-3200', mono: true },
-      { key: 'Current config', value: '1 of 2 slots populated' },
-      { key: 'Dual-channel', value: 'Activates when populated', mono: true },
-      { key: 'Recommended module', value: '16 GB DDR4-3200 SODIMM', mono: true },
-    ],
-  },
-} as const;
-
 export function MemorySlotDetailPage() {
   const { slotId = 'slot-a' } = useParams();
   const navigate = useNavigate();
-  const meta = MEMORY_SLOTS[slotId as keyof typeof MEMORY_SLOTS] ?? MEMORY_SLOTS['slot-a'];
 
+  const [slots, setSlots] = useState<MemorySlotInfo[]>([]);
   const [processes, setProcesses] = useState<ProcessItem[]>([]);
   const ramUsedGB = useTickerStore((s) => s.ramUsedGB);
   const ramTotalGB = useTickerStore((s) => s.ramTotalGB);
   const ramPercent = useTickerStore((s) => s.ramPercent);
 
   useEffect(() => {
-    perfApi.getProcesses().then(setProcesses);
+    Promise.all([sysinfoApi.getMemorySlots(), perfApi.getProcesses()]).then(([sl, procs]) => {
+      setSlots(sl);
+      setProcesses(procs);
+    });
   }, []);
 
+  const meta = slots.find((s) => s.id === slotId) ?? slots[0];
   const topConsumers = [...processes].sort((a, b) => b.memoryMB - a.memoryMB);
   const processGB = topConsumers.reduce((sum, p) => sum + p.memoryMB, 0) / 1024;
   const appsGB = Math.min(processGB, ramUsedGB);
   const windowsGB = Math.max(0, ramUsedGB - appsGB);
   const freeGB = Math.max(0, ramTotalGB - ramUsedGB);
+
+  if (!meta) {
+    return (
+      <div className="space-y-6">
+        <PageHeader kicker="SYSTEM · MEMORY" title="Memory slot" subtitle="Loading slot details…" />
+        <Card className="py-12 text-center text-xs text-[var(--text-tertiary)]">Loading module details…</Card>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -340,7 +380,7 @@ export function MemorySlotDetailPage() {
               onClick={() =>
                 toast.success(
                   meta.filled ? 'Copied part number' : 'Copied compatible part',
-                  meta.filled ? 'Samsung M471A2K43DB1' : '16 GB DDR4-3200 SODIMM · Samsung M471A2K43DB1',
+                  meta.partNumberCopy,
                 )
               }
             >
@@ -383,11 +423,7 @@ export function MemorySlotDetailPage() {
                 <div className="font-mono-label">
                   {meta.filled ? 'UPGRADE HEADROOM' : 'IF YOU POPULATE THIS SLOT'}
                 </div>
-                <p className="text-[13px] text-[var(--text-secondary)]">
-                  {meta.filled
-                    ? 'Slot B is free. Add a matching 16 GB DDR4-3200 SODIMM to reach 32 GB and enable dual-channel bandwidth.'
-                    : `Total memory rises from ${ramTotalGB} GB to ${ramTotalGB + 16} GB and switches to dual-channel. Match Slot A's 16 GB DDR4-3200 SODIMM for best compatibility.`}
-                </p>
+                <p className="text-[13px] text-[var(--text-secondary)]">{meta.upgradeNote}</p>
                 <Link
                   to="/system/upgrade"
                   className="inline-flex items-center gap-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
@@ -592,29 +628,254 @@ function BatteryStat({ label, value, hint }: { label: string; value: string; hin
   );
 }
 
+interface BatteryCycleInterval {
+  id: string;
+  startTime: string;
+  endTime: string;
+  startIdx: number;
+  endIdx: number;
+  startPercent: number;
+  endPercent: number;
+  state: BatteryCyclePoint['state'];
+  delta: number;
+}
+
+function deriveCycleIntervals(points: BatteryCyclePoint[]): BatteryCycleInterval[] {
+  if (points.length < 2) return [];
+  const intervals: BatteryCycleInterval[] = [];
+  for (let i = 1; i < points.length; i++) {
+    const prev = points[i - 1];
+    const curr = points[i];
+    const diff = curr.percent - prev.percent;
+    const state: BatteryCyclePoint['state'] =
+      diff > 0 ? 'charging' : diff < 0 ? 'discharging' : 'plugged';
+    const last = intervals[intervals.length - 1];
+    if (last && last.state === state) {
+      last.endTime = curr.time;
+      last.endIdx = i;
+      last.endPercent = curr.percent;
+      last.delta += diff;
+    } else {
+      intervals.push({
+        id: `iv-${i}`,
+        startTime: prev.time,
+        endTime: curr.time,
+        startIdx: i - 1,
+        endIdx: i,
+        startPercent: prev.percent,
+        endPercent: curr.percent,
+        state,
+        delta: diff,
+      });
+    }
+  }
+  return intervals;
+}
+
+function cycleStateMeta(state: BatteryCyclePoint['state']) {
+  if (state === 'charging') {
+    return { label: 'Charging', color: 'var(--status-good)', textClass: 'text-[var(--status-good)]' };
+  }
+  if (state === 'discharging') {
+    return { label: 'Reducing', color: 'var(--status-warn)', textClass: 'text-[var(--status-warn)]' };
+  }
+  return { label: 'Holding', color: 'var(--series-3)', textClass: 'text-[var(--text-secondary)]' };
+}
+
+function BatteryDailyCycleCard({ battery }: { battery: BatteryInfo }) {
+  const [activeIntervalId, setActiveIntervalId] = useState<string | null>(null);
+
+  const points = battery.dailyCycle;
+  const intervals = deriveCycleIntervals(points);
+  const activeInterval = activeIntervalId ? intervals.find((iv) => iv.id === activeIntervalId) ?? null : null;
+
+  const deltas = points.map((p, i) => (i === 0 ? 0 : p.percent - points[i - 1].percent));
+  const totalCharged = deltas.reduce((sum, d) => (d > 0 ? sum + d : sum), 0);
+  const totalReduced = deltas.reduce((sum, d) => (d < 0 ? sum + Math.abs(d) : sum), 0);
+
+  const statusTone =
+    battery.chargingStatus === 'Charging'
+      ? 'healthy'
+      : battery.chargingStatus === 'Plugged in'
+        ? 'neutral'
+        : 'warning';
+
+  const segmentData = points.map((pt, idx) => {
+    const meta = cycleStateMeta(pt.state);
+    const delta = deltas[idx];
+    const deltaLabel =
+      idx === 0
+        ? 'Start'
+        : delta > 0
+          ? `+${delta}%`
+          : delta < 0
+            ? `−${Math.abs(delta)}%`
+            : '0%';
+    return {
+      label: pt.time,
+      total: pt.percent,
+      segments: [
+        {
+          key: pt.state,
+          label: `${meta.label} (${deltaLabel})`,
+          value: pt.percent,
+          color: meta.color,
+        },
+      ],
+    };
+  });
+
+  const highlightedRange: [number, number] | null = activeInterval
+    ? [activeInterval.startIdx, activeInterval.endIdx]
+    : null;
+
+  return (
+    <Card className="space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="text-[14px] font-semibold">Battery percent today</div>
+          <div className="text-xs text-[var(--text-secondary)]">
+            Charge-ups and drops across the day, with timestamps beside the chart.
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="flex items-center gap-3 text-[11px] text-[var(--text-secondary)]">
+            {(['charging', 'discharging', 'plugged'] as const).map((st) => {
+              const meta = cycleStateMeta(st);
+              return (
+                <span key={st} className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-[2px]" style={{ backgroundColor: meta.color }} />
+                  {meta.label}
+                </span>
+              );
+            })}
+          </div>
+          <div className="flex items-center gap-2 pl-3 border-l border-[var(--border-hairline)]">
+            <span className="text-[22px] leading-none font-medium tracking-[-0.03em] tabular-nums text-[var(--text-primary)]">
+              {battery.currentPercent}%
+            </span>
+            <Pill tone={statusTone} hideDot>{battery.chargingStatus}</Pill>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        {/* Segmented bar chart */}
+        <div className="lg:col-span-8 flex flex-col justify-between min-w-0">
+          <div className="relative pl-9">
+            {/* Y-axis reference labels & dashed gridlines */}
+            <div className="pointer-events-none absolute top-0 left-0 right-0 flex flex-col justify-between" style={{ height: 184 }}>
+              {[100, 50, 0].map((mark) => (
+                <div key={mark} className="flex items-center gap-2">
+                  <span className="w-7 text-right font-mono text-[10px] text-[var(--text-tertiary)] tabular-nums leading-none">
+                    {mark}%
+                  </span>
+                  <div className="flex-1 border-t border-dashed border-[var(--border-hairline)]" />
+                </div>
+              ))}
+            </div>
+
+            <SegmentBars
+              data={segmentData}
+              maxVal={100}
+              unit="%"
+              decimals={0}
+              height={184}
+              blockRows={18}
+              dotCols={2}
+              highlightedRange={highlightedRange}
+              barGapClassName="gap-[4px] sm:gap-[6px]"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 pt-3 mt-3 border-t border-[var(--border-hairline)] text-xs text-[var(--text-secondary)]">
+            <span className="tabular-nums">
+              Charged today:{' '}
+              <span className="font-mono font-medium text-[var(--status-good)]">+{totalCharged}%</span>
+            </span>
+            <span className="tabular-nums">
+              Reduced today:{' '}
+              <span className="font-mono font-medium text-[var(--status-warn)]">−{totalReduced}%</span>
+            </span>
+            <span className="tabular-nums">
+              Range:{' '}
+              <span className="font-mono font-medium text-[var(--text-primary)]">
+                {Math.min(...points.map((p) => p.percent))}% – {Math.max(...points.map((p) => p.percent))}%
+              </span>
+            </span>
+          </div>
+        </div>
+
+        {/* Side note: charge & reduce times */}
+        <div className="lg:col-span-4 rounded-[var(--radius-control)] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] p-3.5 flex flex-col">
+          <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-[var(--border-hairline)]">
+            <span className="font-mono-label">CHARGE &amp; DRAIN TIMES</span>
+            <span className="text-[11px] text-[var(--text-tertiary)]">{intervals.length} swings</span>
+          </div>
+          <div className="space-y-1.5 overflow-y-auto max-h-[214px] pr-0.5">
+            {intervals.map((iv) => {
+              const meta = cycleStateMeta(iv.state);
+              const active = activeIntervalId === iv.id;
+              return (
+                <button
+                  key={iv.id}
+                  type="button"
+                  onMouseEnter={() => setActiveIntervalId(iv.id)}
+                  onMouseLeave={() => setActiveIntervalId(null)}
+                  onFocus={() => setActiveIntervalId(iv.id)}
+                  onBlur={() => setActiveIntervalId(null)}
+                  className={`w-full text-left px-2.5 py-2 rounded-[6px] border transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[var(--bg-surface)] border-[var(--border-strong)]'
+                      : 'bg-transparent border-transparent hover:bg-[var(--bg-surface)] hover:border-[var(--border-hairline)]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--text-primary)]">
+                      <span className="w-2 h-2 rounded-[2px] shrink-0" style={{ backgroundColor: meta.color }} />
+                      {meta.label}
+                    </span>
+                    <span className={`font-mono text-[11px] font-medium tabular-nums ${meta.textClass}`}>
+                      {iv.delta > 0 ? `+${iv.delta}%` : iv.delta < 0 ? `−${Math.abs(iv.delta)}%` : '0%'}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 mt-0.5 font-mono text-[11px] text-[var(--text-secondary)] tabular-nums">
+                    <span>{iv.startTime} – {iv.endTime}</span>
+                    <span>
+                      {iv.startPercent === iv.endPercent
+                        ? `${iv.endPercent}%`
+                        : `${iv.startPercent}% → ${iv.endPercent}%`}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
 export function BatteryHealthPage() {
-  const wearData = [
-    { label: 'Jul', actual: 91 },
-    { label: 'Aug', actual: 90 },
-    { label: 'Sep', actual: 89 },
-    { label: 'Oct', actual: 88 },
-    { label: 'Nov', actual: 88 },
-    { label: 'Dec', actual: 86 },
-  ];
+  const [battery, setBattery] = useState<BatteryInfo | null>(null);
 
-  const drainRows = [
-    { id: 'd-1', app: 'Brave Browser', share: 38, hours: '2h 14m', state: 'Foreground' },
-    { id: 'd-2', app: 'Visual Studio Code', share: 21, hours: '1h 48m', state: 'Foreground' },
-    { id: 'd-3', app: 'Docker Desktop', share: 19, hours: '42m', state: 'Background' },
-    { id: 'd-4', app: 'Display & Backlight', share: 14, hours: '4h 05m', state: 'Hardware' },
-    { id: 'd-5', app: 'Windows Search Indexer', share: 8, hours: '16m', state: 'Background' },
-  ];
+  useEffect(() => {
+    sysinfoApi.getBatteryInfo().then(setBattery);
+  }, []);
 
-  const health = 86;
-  const cyclesUsed = 214;
-  const cyclesMax = 1000;
+  if (!battery) {
+    return (
+      <div className="space-y-6">
+        <PageHeader kicker="SYSTEM" title="Battery health" subtitle="How much charge the battery holds compared to new, and what is using it." />
+        <Card className="py-12 text-center text-xs text-[var(--text-tertiary)]">Loading battery diagnostics…</Card>
+      </div>
+    );
+  }
+
+  const { wearData, drainRows, healthPercent: health, cyclesUsed, cyclesMax } = battery;
   const lost = wearData[0].actual - wearData[wearData.length - 1].actual;
-  const perMonth = lost / (wearData.length - 1);
+  const perMonth = lost / Math.max(1, wearData.length - 1);
   const topDrain = drainRows[0];
   const verdict =
     health >= 80
@@ -627,27 +888,32 @@ export function BatteryHealthPage() {
     <div className="space-y-6">
       <PageHeader kicker="SYSTEM" title="Battery health" subtitle="How much charge the battery holds compared to new, and what is using it." />
 
+      {/* Daily battery percent cycle */}
+      {battery.dailyCycle.length > 0 && <BatteryDailyCycleCard battery={battery} />}
+
       {/* Summary */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <Card className="lg:col-span-4 flex flex-col items-center justify-center text-center space-y-3">
           <GaugeArc value={health} label="HEALTH" size={190} />
           <div className="space-y-1">
-            <div className="text-[13px] tabular-nums text-[var(--text-secondary)]">46,860 of 54,500 mWh when full</div>
+            <div className="text-[13px] tabular-nums text-[var(--text-secondary)]">
+              {battery.fullChargeMWh.toLocaleString()} of {battery.designCapacityMWh.toLocaleString()} mWh when full
+            </div>
             <p className="text-[13px] text-[var(--text-primary)] max-w-[260px]">{verdict}</p>
           </div>
         </Card>
 
         <div className="lg:col-span-8 space-y-4">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <BatteryStat label="Lost since Jul" value={`${lost}%`} hint="of full capacity" />
-            <BatteryStat label="Wear pace" value={`${perMonth.toFixed(1)}%`} hint="per month" />
-            <BatteryStat label="Cycles left" value={(cyclesMax - cyclesUsed).toLocaleString()} hint="until rated limit" />
+            <BatteryStat label="Current charge" value={`${battery.currentPercent}%`} hint={battery.chargingStatus} />
+            <BatteryStat label={`Lost since ${wearData[0].label}`} value={`${lost}%`} hint="of full capacity" />
+            <BatteryStat label="Cycles left" value={(cyclesMax - cyclesUsed).toLocaleString()} hint={`~${perMonth.toFixed(1)}%/mo wear`} />
             <BatteryStat label="Top drain" value={`${topDrain.share}%`} hint={topDrain.app} />
           </div>
 
           <Card className="space-y-3">
             <div>
-              <div className="text-[14px] font-semibold">Capacity over 6 months</div>
+              <div className="text-[14px] font-semibold">Capacity over {wearData.length} months</div>
               <div className="text-xs text-[var(--text-secondary)]">Percent of original capacity the battery can still hold.</div>
             </div>
             <TrendLineChart
@@ -679,11 +945,11 @@ export function BatteryHealthPage() {
 
           <KeyValueList
             items={[
-              { key: 'Cycle count', value: '214 / 1,000', mono: true },
-              { key: 'Chemistry', value: 'Li-Polymer (4-cell)' },
-              { key: 'Charge threshold', value: '80% (Conservation)' },
-              { key: 'Current voltage', value: '15.82 V', mono: true },
-              { key: 'Projected replacement', value: 'Q3 2028', mono: true },
+              { key: 'Cycle count', value: `${cyclesUsed} / ${cyclesMax.toLocaleString()}`, mono: true },
+              { key: 'Chemistry', value: battery.chemistry },
+              { key: 'Charge threshold', value: battery.chargeThreshold },
+              { key: 'Current voltage', value: battery.currentVoltage, mono: true },
+              { key: 'Projected replacement', value: battery.projectedReplacement, mono: true },
             ]}
           />
         </Card>
@@ -765,13 +1031,18 @@ function ScreenPreview({ w, h, external }: { w: number; h: number; external?: bo
 }
 
 export function DisplayInfoPage() {
-  const displays = [
-    { id: 'internal', role: 'Built-in', name: 'Internal panel', model: 'IPS panel', size: 14, w: 1920, h: 1200, hz: 60 },
-    { id: 'external', role: 'External', name: 'External monitor', model: 'Dell U2723QE', size: 27, w: 3840, h: 2160, hz: 60 },
-  ];
+  const [overview, setOverview] = useState<SystemOverview | null>(null);
+  const [displays, setDisplays] = useState<DisplayDevice[]>([]);
 
-  const ppi = (d: (typeof displays)[number]) => Math.round(Math.hypot(d.w, d.h) / d.size);
-  const quality = (d: (typeof displays)[number]) => (d.w >= 3840 ? '4K' : d.w >= 2560 ? '1440p' : d.h >= 1200 ? 'WUXGA' : 'Full HD');
+  useEffect(() => {
+    Promise.all([sysinfoApi.getOverview(), sysinfoApi.getDisplays()]).then(([ov, ds]) => {
+      setOverview(ov);
+      setDisplays(ds);
+    });
+  }, []);
+
+  const ppi = (d: DisplayDevice) => Math.round(Math.hypot(d.w, d.h) / d.size);
+  const quality = (d: DisplayDevice) => (d.w >= 3840 ? '4K' : d.w >= 2560 ? '1440p' : d.h >= 1200 ? 'WUXGA' : 'Full HD');
 
   return (
     <div className="space-y-6">
@@ -781,10 +1052,10 @@ export function DisplayInfoPage() {
       <Card className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
           <div className="text-[12px] text-[var(--text-tertiary)] mb-1.5">Graphics adapter</div>
-          <div className="text-[20px] font-semibold tracking-[-0.02em]">Intel Iris Xe Graphics</div>
+          <div className="text-[20px] font-semibold tracking-[-0.02em]">{overview?.gpu ?? '—'}</div>
         </div>
         <div className="grid grid-cols-2 gap-3 min-w-[260px]">
-          <DisplayStat label="Driver date" value="Nov 28" hint="2026" />
+          <DisplayStat label="Driver date" value={overview?.gpuDriverDateLabel ?? '—'} hint={overview?.gpuDriverYear} />
           <DisplayStat label="Screens" value={String(displays.length)} hint="connected" />
         </div>
       </Card>
@@ -802,7 +1073,7 @@ export function DisplayInfoPage() {
             </div>
 
             <div className="py-2">
-              <ScreenPreview w={d.w} h={d.h} external={d.id === 'external'} />
+              <ScreenPreview w={d.w} h={d.h} external={d.external} />
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -982,66 +1253,60 @@ function AdvisorCard({
 }
 
 export function UpgradeAdvisorPage() {
+  const [items, setItems] = useState<UpgradeItem[]>([]);
+
+  useEffect(() => {
+    sysinfoApi.getUpgradeItems().then(setItems);
+  }, []);
+
+  const iconFor = (id: UpgradeItem['id']) =>
+    id === 'memory' ? <MemoryStick size={16} /> : id === 'storage' ? <HardDrive size={16} /> : <BatteryFull size={16} />;
+
   return (
     <div className="space-y-6">
       <PageHeader kicker="SYSTEM" title="Upgrade advisor" subtitle="What you can add or replace on this PC, and what to buy." />
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <AdvisorCard
-          icon={<MemoryStick size={16} />}
-          category="Memory"
-          status="1 free slot"
-          body="Adding a second stick gives you 32 GB and dual-channel speed."
-          recommended="16 GB DDR4-3200 SODIMM"
-        >
-          <div className="flex gap-2">
-            <SlotBox filled label="16 GB" />
-            <SlotBox label="Free" />
-          </div>
-        </AdvisorCard>
-
-        <AdvisorCard
-          icon={<HardDrive size={16} />}
-          category="Storage"
-          status="1 free M.2 slot"
-          body="Fits a fast NVMe SSD, up to 2 TB, for extra space."
-          recommended="NVMe PCIe 4.0 x4, 2280 size"
-        >
-          <div className="flex gap-2">
-            <SlotBox label="Free M.2 slot" />
-          </div>
-        </AdvisorCard>
-
-        <AdvisorCard
-          icon={<BatteryFull size={16} />}
-          category="Battery"
-          status="Replaceable"
-          body="The current pack is at 86% health, so there is no rush."
-          recommended="57 Wh replacement pack"
-        >
-          <div className="space-y-2">
-            <div className="flex justify-between text-[12px] text-[var(--text-secondary)] tabular-nums">
-              <span>Health</span>
-              <span>86%</span>
-            </div>
-            <SegmentedProgress value={86} tone="good" segments={20} />
-          </div>
-        </AdvisorCard>
+        {items.map((item) => (
+          <AdvisorCard
+            key={item.id}
+            icon={iconFor(item.id)}
+            category={item.category}
+            status={item.status}
+            body={item.body}
+            recommended={item.recommended}
+          >
+            {item.slots && (
+              <div className="flex gap-2">
+                {item.slots.map((slot) => (
+                  <SlotBox key={slot.label} filled={slot.filled} label={slot.label} />
+                ))}
+              </div>
+            )}
+            {typeof item.healthPercent === 'number' && (
+              <div className="space-y-2">
+                <div className="flex justify-between text-[12px] text-[var(--text-secondary)] tabular-nums">
+                  <span>Health</span>
+                  <span>{item.healthPercent}%</span>
+                </div>
+                <SegmentedProgress value={item.healthPercent} tone="good" segments={20} />
+              </div>
+            )}
+          </AdvisorCard>
+        ))}
       </div>
     </div>
   );
 }
 
 export function Windows11Page() {
-  const checks = [
-    { item: 'Processor', detail: 'Intel Core i7-1365U (10 cores, 1.8 GHz base)', pass: true },
-    { item: 'TPM', detail: 'TPM 2.0 enabled and ready', pass: true },
-    { item: 'Secure Boot', detail: 'UEFI Secure Boot active', pass: true },
-    { item: 'Memory', detail: '16 GB installed (4 GB required)', pass: true },
-    { item: 'Storage', detail: '237 GB system disk (64 GB required)', pass: true },
-    { item: 'Graphics', detail: 'DirectX 12 compatible (Intel Iris Xe)', pass: true },
-  ];
+  const [checks, setChecks] = useState<Win11CheckItem[]>([]);
+
+  useEffect(() => {
+    sysinfoApi.getWin11Checks().then(setChecks);
+  }, []);
+
   const passed = checks.filter((c) => c.pass).length;
-  const ready = passed === checks.length;
+  const ready = checks.length > 0 && passed === checks.length;
 
   return (
     <div className="space-y-6">

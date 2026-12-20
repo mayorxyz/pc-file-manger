@@ -438,7 +438,19 @@ export interface ActionLogEntry {
   id: string;
   batchId: string;
   timestamp: string;
-  operation: 'Clean' | 'Delete' | 'Move' | 'Block' | 'Restore' | 'Uninstall' | 'Service';
+  operation:
+    | 'Clean'
+    | 'Delete'
+    | 'Move'
+    | 'Block'
+    | 'Restore'
+    | 'Uninstall'
+    | 'Service'
+    | 'Scan leftovers'
+    | 'Clean leftovers'
+    | 'Integrity check'
+    | 'Inspect thermals'
+    | 'Download';
   source: string;
   destination: string;
   sizeBytes: number;
@@ -455,4 +467,547 @@ export interface AlertItem {
   read: boolean;
   actionLabel: string;
   actionPath: string;
+}
+
+/* ---------- EXTENDED STORAGE ---------- */
+export interface StorageForecastPoint {
+  label: string;
+  actual?: number;
+  projected?: number;
+}
+
+export interface StorageForecastMeta {
+  weeksRemaining: number;
+  projectedFullDate: string;
+  dailyGrowthGB: number;
+  scenarioExtraWeeks: number;
+  reclaimableTargetGB: number;
+  driveId: string;
+}
+
+export interface DriveWipeConfig {
+  id: string;
+  path: string;
+  label: string;
+  minutesPerPass: number;
+}
+
+/* ---------- EXTENDED PERFORMANCE ---------- */
+export interface PerfHardwareSpecs {
+  cpuCores: number;
+  cpuThreads: number;
+  cpuBaseGHz: number;
+  cpuProcesses: number;
+  cpuThreadsCount: number;
+  cpuHandles: number;
+  cpuUptime: string;
+  cpuCacheSummary: string;
+  ramCachedGB: number;
+  ramCommittedGB: number;
+  ramCommitLimitGB: number;
+  ramSpeedMTs: number;
+  ramSlotsUsed: string;
+  diskModel: string;
+  diskTypeLabel: string;
+  diskLatencyMs: number;
+  netAdapter: string;
+  netSsid: string;
+  netLinkSpeed: string;
+  netIpv4: string;
+  gpuName: string;
+  gpuSharedUsedGB: number;
+  gpuSharedTotalGB: number;
+  gpuDriverDate: string;
+  batteryEta: string;
+  batteryCycles: number;
+  lastBiosBootSec: number;
+}
+
+/* ---------- EXTENDED NETWORK ---------- */
+export type UsagePeriod = 'today' | '7d' | '30d';
+
+export interface AppUsageItem {
+  id: string;
+  app: string;
+  downMB: number;
+  upMB: number;
+  series: Record<UsagePeriod, number[]>;
+}
+
+export interface TotalUsageBucket {
+  label: string;
+  down: number;
+  up: number;
+}
+
+export interface TotalUsageDataset {
+  unit: 'MB' | 'GB';
+  buckets: TotalUsageBucket[];
+}
+
+export interface SpeedCheckResult {
+  id: string;
+  time: string;
+  downMbps: number;
+  upMbps: number;
+  pingMs: number;
+  jitterMs: number;
+}
+
+export interface SpeedTestMeta {
+  serverLabel: string;
+  initialDownMbps: number;
+  initialUpMbps: number;
+  initialPingMs: number;
+  initialJitterMs: number;
+  initialSamples: number[];
+  history: SpeedCheckResult[];
+}
+
+export interface DataBundleInfo {
+  planName: string;
+  billingPeriod: string;
+  capGB: number;
+  usedGB: number;
+  daysLeft: number;
+  dailyBurnGB: number;
+  warnThresholdPct: number;
+  criticalThresholdPct: number;
+  dailyCapAlertGB: number;
+}
+
+export interface SpeedLogPoint {
+  label: string;
+  actual: number;
+}
+
+/* ---------- EXTENDED SYSTEM ---------- */
+export interface KeyValueEntry {
+  key: string;
+  value: string;
+  mono?: boolean;
+}
+
+export interface SystemOverview {
+  deviceName: string;
+  model: string;
+  shortModel: string;
+  os: string;
+  osShort: string;
+  build: string;
+  uptime: string;
+  cpu: string;
+  cpuShort: string;
+  cpuCoresLabel: string;
+  cpuBaseBoost: string;
+  cpuCache: string;
+  cpuSocket: string;
+  cpuTdp: string;
+  cpuVirt: string;
+  memory: string;
+  memoryShort: string;
+  memoryInstalledGB: number;
+  memoryMaxGB: number;
+  memorySlotsSummary: string;
+  gpu: string;
+  gpuShort: string;
+  gpuDriver: string;
+  gpuDriverDateLabel: string;
+  gpuDriverYear: string;
+  primaryPanel: string;
+  storage: string;
+  biosVersion: string;
+  biosShort: string;
+  biosVendor: string;
+  biosReleaseDate: string;
+  smbiosVersion: string;
+  bootMode: string;
+  secureBoot: string;
+  tpmVersion: string;
+  vtX: string;
+  batteryHealth: number;
+  batteryCycles: number;
+  ssdWear: number;
+  ssdTbwWritten: number;
+  tempsC: number;
+  tempsStatus: string;
+}
+
+export interface BiosSettingItem {
+  name: string;
+  state: string;
+  ok: boolean;
+  note: string;
+}
+
+export interface BiosVendorKey {
+  brand: string;
+  key: string;
+}
+
+export interface MemorySlotInfo {
+  id: 'slot-a' | 'slot-b';
+  slot: string;
+  title: string;
+  subtitle: string;
+  filled: boolean;
+  specLabel: string;
+  vendorSummary: string;
+  actionLabel: string;
+  partNumberCopy: string;
+  otherId: 'slot-a' | 'slot-b';
+  otherTitle: string;
+  upgradeNote: string;
+  module: KeyValueEntry[];
+}
+
+export interface BatteryWearPoint {
+  label: string;
+  actual: number;
+}
+
+export interface BatteryDrainRow {
+  id: string;
+  app: string;
+  share: number;
+  hours: string;
+  state: 'Foreground' | 'Background' | 'Hardware';
+}
+
+export interface BatteryCyclePoint {
+  time: string;
+  percent: number;
+  state: 'charging' | 'discharging' | 'plugged';
+}
+
+export interface BatteryInfo {
+  currentPercent: number;
+  chargingStatus: 'Charging' | 'Discharging' | 'Plugged in';
+  healthPercent: number;
+  fullChargeMWh: number;
+  designCapacityMWh: number;
+  cyclesUsed: number;
+  cyclesMax: number;
+  chemistry: string;
+  chargeThreshold: string;
+  currentVoltage: string;
+  projectedReplacement: string;
+  wearData: BatteryWearPoint[];
+  drainRows: BatteryDrainRow[];
+  dailyCycle: BatteryCyclePoint[];
+}
+
+export interface DisplayDevice {
+  id: string;
+  role: string;
+  name: string;
+  model: string;
+  size: number;
+  w: number;
+  h: number;
+  hz: number;
+  external?: boolean;
+}
+
+export interface UpgradeItem {
+  id: 'memory' | 'storage' | 'battery';
+  category: string;
+  status: string;
+  body: string;
+  recommended: string;
+  slots?: { label: string; filled?: boolean }[];
+  healthPercent?: number;
+}
+
+export interface Win11CheckItem {
+  item: string;
+  detail: string;
+  pass: boolean;
+}
+
+/* ---------- EXTENDED AUTOMATION & REPORTS ---------- */
+export interface AutomationRuleTemplate {
+  name: string;
+  trigger: string;
+  condition: string;
+  action: string;
+}
+
+export interface MaintenanceConfig {
+  scheduleLabel: string;
+  scheduleShort: string;
+  conditionNote: string;
+  estimatedReclaimGB: number;
+  steps: string[];
+}
+
+export interface AlertThresholdItem {
+  id: string;
+  label: string;
+  val: string;
+  unit: string;
+  max: number;
+  hint: string;
+  channel: string;
+}
+
+export interface ExportFormatOption {
+  id: string;
+  fmt: string;
+  tag: string;
+  desc: string;
+}
+
+/* ---------- EXTENDED SETTINGS ---------- */
+export interface SettingsAboutInfo {
+  productName: string;
+  description: string;
+  buildChannel: string;
+  buildNote: string;
+  desktopTarget: string;
+  desktopTargetNote: string;
+  dataSource: string;
+  dataSourceNote: string;
+}
+
+/* ---------- EXTENDED FILES / EXPLORER ---------- */
+export interface ComparePairPreset {
+  label: string;
+  left: string;
+  right: string;
+}
+
+export interface FileVersionSnapshot {
+  id: string;
+  time: string;
+  sizeFactor: number;
+}
+
+export interface ExplorerMetadata {
+  defaultTabs: { id: string; path: string }[];
+  defaultNewTabPath: string;
+  defaultOtherPanePath: string;
+  defaultDesktopPath: string;
+  defaultUsbPath: string;
+  defaultStressPath: string;
+  defaultDocsPath: string;
+  defaultNewerThanDate: string;
+  availableTags: string[];
+  quickOpenApps: string[];
+  allOpenApps: string[];
+  comparePairs: ComparePairPreset[];
+  fileOwner: string;
+  exifAuthor: string;
+  demoPin: string;
+  demoExtractPasswordHint: string;
+  defaultHost: string;
+  defaultUsername: string;
+  defaultUserRoot: string;
+  defaultNewFolderName: string;
+  shellVersions: {
+    node: string;
+    npm: string;
+    python: string;
+    powershell: string;
+    wsl: string;
+  };
+  previousVersionTemplates: FileVersionSnapshot[];
+}
+
+/* ---------- EXTENDED SECURITY ---------- */
+export interface SecurityConfig {
+  vaultRootPath: string;
+  usbScanDrive: string;
+  autorunBlockedDefault: boolean;
+}
+
+/* ---------- LEFTOVER UNINSTALL CLEANER ---------- */
+export type LeftoverItemKind = 'Folder' | 'File' | 'Registry';
+export type LeftoverRisk = 'Safe' | 'Review';
+
+export interface LeftoverItem {
+  id: string;
+  appId: string;
+  appName: string;
+  kind: LeftoverItemKind;
+  path: string;
+  sizeBytes: number;
+  risk: LeftoverRisk;
+  note: string;
+}
+
+export interface LeftoverAppGroup {
+  id: string;
+  appName: string;
+  removedDate: string;
+  summary: string;
+}
+
+/* ---------- FILE INTEGRITY CHECKER ---------- */
+export type HashAlgorithm = 'SHA-256' | 'SHA-1' | 'MD5';
+export type IntegrityVerdict = 'Match' | 'Mismatch' | 'Calculated';
+
+export interface IntegrityCheckRecord {
+  id: string;
+  fileName: string;
+  filePath: string;
+  sizeBytes: number;
+  algorithm: HashAlgorithm;
+  calculatedHash: string;
+  expectedHash?: string;
+  verdict: IntegrityVerdict;
+  checkedAt: string;
+}
+
+/* ---------- TEMPERATURE & FANS ---------- */
+export type ThermalSensorKey = 'cpu' | 'gpu' | 'ssd';
+
+export interface ThermalSensorSpec {
+  key: 'cpu' | 'gpu' | 'ssd' | 'battery';
+  label: string;
+  currentC: number;
+  normalMaxC: number;
+  highC: number;
+  defaultLimitC: number;
+  history60s?: number[];
+}
+
+export interface FanReading {
+  id: string;
+  name: string;
+  rpm: number;
+  maxRpm: number;
+}
+
+export interface ThermalAppContributor {
+  id: string;
+  name: string;
+  cpuPercent: number;
+  gpuPercent: number;
+  heatSharePercent: number;
+}
+
+export interface ThermalHourlyPoint {
+  hour: string;
+  cpuC: number;
+  gpuC: number;
+  ssdC: number;
+  batteryC: number;
+  fanRpm: number;
+}
+
+export interface ThermalSnapshot {
+  sensors: ThermalSensorSpec[];
+  fans: FanReading[];
+  heatApps: ThermalAppContributor[];
+  hourlyHistory: ThermalHourlyPoint[];
+  cpuLimitDefaultC: number;
+  ssdLimitDefaultC: number;
+}
+
+/* ---------- DOWNLOAD MANAGER ---------- */
+export type DownloadStatus =
+  | 'Downloading'
+  | 'Paused'
+  | 'Queued'
+  | 'Completed'
+  | 'Failed'
+  | 'Scheduled';
+
+export type DownloadConnectionCount = 1 | 4 | 8 | 16;
+
+export type DownloadAfterFinishAction = 'none' | 'open_folder' | 'sleep' | 'shutdown';
+
+export interface DownloadSortRule {
+  id: string;
+  category: string;
+  extensions: string[];
+  folder: string;
+}
+
+export interface DownloadItem {
+  id: string;
+  fileName: string;
+  url: string;
+  sourceSite: string;
+  destination: string;
+  totalBytes: number;
+  downloadedBytes: number;
+  status: DownloadStatus;
+  connections: DownloadConnectionCount;
+  supportsMultiPart: boolean;
+  partPercents: number[];
+  speedMBs: number;
+  avgSpeedMBs: number;
+  peakSpeedMBs: number;
+  speedHistory: number[];
+  etaSec: number;
+  errorMessage?: string;
+  integrityStatus: 'Not checked' | 'Verified' | 'Mismatch' | 'Pending';
+  completedToday: boolean;
+  addedAt: string;
+}
+
+export interface DownloadSettings {
+  maxSimultaneous: number;
+  speedLimitEnabled: boolean;
+  speedLimitMBs: number;
+  topSpeedMBs: number;
+  scheduleEnabled: boolean;
+  scheduleStart: string;
+  scheduleEnd: string;
+  autoSortEnabled: boolean;
+  sortRules: DownloadSortRule[];
+  watchClipboard: boolean;
+  afterFinish: DownloadAfterFinishAction;
+  defaultDestination: string;
+  clipboardSampleUrl: string;
+}
+
+/* ---------- DESKTOP WIDGETS ---------- */
+export type WidgetCategory =
+  | 'Storage'
+  | 'Performance'
+  | 'Files'
+  | 'Network'
+  | 'Security'
+  | 'Automation'
+  | 'Quick actions'
+  | 'Utility';
+
+export type WidgetSize = 'Small' | 'Medium' | 'Large';
+export type WidgetVisualStyle = 'glass' | 'solid';
+export type WidgetRefreshIntervalSec = 1 | 5 | 30 | 60;
+
+export interface WidgetCatalogItem {
+  id: string;
+  name: string;
+  description: string;
+  category: WidgetCategory;
+  availableSizes: WidgetSize[];
+  defaultSize: WidgetSize;
+  defaultStyle: WidgetVisualStyle;
+  sourceRoute: string;
+}
+
+export interface PlacedWidgetConfig {
+  id: string;
+  widgetId: string;
+  monitorId: string;
+  size: WidgetSize;
+  x: number;
+  y: number;
+  style: WidgetVisualStyle;
+  opacity: number;
+  locked: boolean;
+  alwaysOnTop: boolean;
+  clickThrough: boolean;
+  refreshIntervalSec: WidgetRefreshIntervalSec;
+}
+
+export interface WidgetsGlobalSettings {
+  showOnStartup: boolean;
+  hideOnFullscreen: boolean;
+  hotkeyOnly: boolean;
+  hotkeyLabel: string;
 }

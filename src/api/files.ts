@@ -3,12 +3,13 @@ import {
   mockArrangePreview,
   mockArrangeRules,
   mockCollections,
+  mockExplorerMetadata,
   mockFileEntries,
   mockSavedSearches,
   mockTags,
   mockTransferJobs,
 } from '../mock/files';
-import { useVfsStore } from '../mock/files/vfs';
+import { useVfsStore } from '../store/vfs';
 import { useUiStore } from '../store/ui';
 import { mockDelay } from './_delay';
 import type { VfsNode } from '../types/vfs';
@@ -46,6 +47,7 @@ export const filesApi = {
   getArrangePreview: () => mockDelay(mockArrangePreview),
   getArrangeHistory: () => mockDelay(mockArrangeHistory),
   getTransfers: () => mockDelay(mockTransferJobs),
+  getExplorerMetadata: () => mockDelay(mockExplorerMetadata),
 
   // UI-10 Virtual Filesystem async swap-point APIs
   async vfsList(folderPath: string, includeHidden = false): Promise<VfsNode[]> {

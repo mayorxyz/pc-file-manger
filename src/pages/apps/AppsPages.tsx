@@ -11,15 +11,31 @@ import { toast } from '../../store/toasts';
 import type { DebloatApp, InstalledApp } from '../../types';
 
 export function AppsLandingPage() {
+  const [apps, setApps] = useState<InstalledApp[]>([]);
+  const [debloat, setDebloat] = useState<DebloatApp[]>([]);
+
+  useEffect(() => {
+    appsApi.getInstalled().then(setApps);
+    appsApi.getDebloat().then(setDebloat);
+  }, []);
+
+  const totalBytes = apps.reduce((s, a) => s + a.sizeBytes, 0);
+  const updatesPending = apps.filter((a) => a.hasUpdate).length;
+  const updatesBlocked = apps.filter((a) => a.autoUpdateBlocked).length;
+  const bgUpdaters = apps.filter((a) => a.hasUpdater && a.runsInBackground).length;
+  const flaggedUpdaters = apps.filter((a) => a.hasUpdater && a.watchReblock && !a.autoUpdateBlocked).length;
+  const debloatReady = debloat.filter((d) => !d.removed);
+  const debloatBytes = debloatReady.reduce((s, d) => s + d.sizeBytes, 0);
+
   return (
     <SectionLanding
       groupId="apps"
       subtitle="Control installed applications, block persistent auto-updaters, and remove preinstalled bloat."
       stats={[
-        { label: 'TRACKED APPS', value: '4', sublabel: '15.5 GB total' },
-        { label: 'UPDATES PENDING', value: '3', delta: '1 blocked', deltaTone: 'neutral' },
-        { label: 'BG UPDATERS', value: '2', delta: '1 flagged', deltaTone: 'bad' },
-        { label: 'DEBLOAT READY', value: '4', sublabel: '638 MB' },
+        { label: 'TRACKED APPS', value: String(apps.length), sublabel: `${formatBytes(totalBytes, 1)} total` },
+        { label: 'UPDATES PENDING', value: String(updatesPending), delta: `${updatesBlocked} blocked`, deltaTone: 'neutral' },
+        { label: 'BG UPDATERS', value: String(bgUpdaters), delta: `${flaggedUpdaters} flagged`, deltaTone: flaggedUpdaters > 0 ? 'bad' : 'good' },
+        { label: 'DEBLOAT READY', value: String(debloatReady.length), sublabel: formatBytes(debloatBytes, 0) },
       ]}
     />
   );
@@ -444,11 +460,18 @@ export function UpdateManagerPage() {
 
 export function DebloatPage() {
   const [items, setItems] = useState<DebloatApp[]>([]);
-  const [selected, setSelected] = useState<Record<string, boolean>>({ 'db-1': true, 'db-2': true, 'db-4': true });
+  const [selected, setSelected] = useState<Record<string, boolean>>({});
   const [restorePoint, setRestorePoint] = useState(true);
 
   useEffect(() => {
-    appsApi.getDebloat().then(setItems);
+    appsApi.getDebloat().then((list) => {
+      setItems(list);
+      const init: Record<string, boolean> = {};
+      list.forEach((d) => {
+        if (d.recommended && !d.removed) init[d.id] = true;
+      });
+      setSelected(init);
+    });
   }, []);
 
   const hasRemoved = items.some((x) => x.removed);

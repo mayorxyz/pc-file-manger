@@ -18,6 +18,7 @@ import {
   RecycleBinPage,
   ForecastPage,
 } from './pages/storage/StoragePages';
+import { LeftoversPage } from './pages/storage/LeftoversPage';
 import {
   FilesLandingPage,
   ExplorerPage,
@@ -30,6 +31,7 @@ import {
   ArrangeHistoryPage,
   TransfersPage,
 } from './pages/files/FilesPages';
+import { DownloadsPage } from './pages/files/DownloadsPage';
 import {
   PerformanceLandingPage,
   ProcessesPage,
@@ -73,6 +75,7 @@ import {
   UpgradeAdvisorPage,
   Windows11Page,
 } from './pages/system/SystemPages';
+import { TemperaturePage } from './pages/system/TemperaturePage';
 import {
   SecurityLandingPage,
   StartupAuditPage,
@@ -80,6 +83,7 @@ import {
   UsbPage,
   VaultPage,
 } from './pages/security/SecurityPages';
+import { FileIntegrityPage } from './pages/security/FileIntegrityPage';
 import {
   AutomationLandingPage,
   AutomationRulesPage,
@@ -100,13 +104,20 @@ import {
   SettingsElevationPage,
   SettingsAboutPage,
 } from './pages/settings/SettingsPages';
+import { WidgetsPage } from './pages/widgets/WidgetsPage';
+import { StandaloneWidgetPage } from './pages/widgets/StandaloneWidgetPage';
 
 export default function App() {
   return (
     <BrowserRouter>
-      <AppShell>
-        <Routes>
-          <Route path="/" element={<HomePage />} />
+      <Routes>
+        <Route path="/widget/:id" element={<StandaloneWidgetPage />} />
+        <Route
+          path="*"
+          element={
+            <AppShell>
+              <Routes>
+                <Route path="/" element={<HomePage />} />
           <Route path="/__kit" element={<KitPage />} />
 
           {/* Storage */}
@@ -124,6 +135,7 @@ export default function App() {
           <Route path="/storage/cleanup/old" element={<LargeOrOldFilesPage mode="old" />} />
           <Route path="/storage/cleanup/dev" element={<DevCachesPage />} />
           <Route path="/storage/cleanup/recycle" element={<RecycleBinPage />} />
+          <Route path="/storage/leftovers" element={<LeftoversPage />} />
           <Route path="/storage/forecast" element={<ForecastPage />} />
 
           {/* Files */}
@@ -137,6 +149,7 @@ export default function App() {
           <Route path="/files/arrange/preview" element={<ArrangePreviewPage />} />
           <Route path="/files/arrange/history" element={<ArrangeHistoryPage />} />
           <Route path="/files/transfers" element={<TransfersPage />} />
+          <Route path="/files/downloads" element={<DownloadsPage />} />
 
           {/* Performance */}
           <Route path="/performance" element={<PerformanceLandingPage />} />
@@ -185,6 +198,7 @@ export default function App() {
           <Route path="/system/storage" element={<StorageHealthPage />} />
           <Route path="/system/battery" element={<BatteryHealthPage />} />
           <Route path="/system/display" element={<DisplayInfoPage />} />
+          <Route path="/system/temperature" element={<TemperaturePage />} />
           <Route path="/system/hardware-log" element={<HardwareLogPage />} />
           <Route path="/system/upgrade" element={<UpgradeAdvisorPage />} />
           <Route path="/system/windows11" element={<Windows11Page />} />
@@ -195,6 +209,7 @@ export default function App() {
           <Route path="/security/permissions" element={<PermissionsPage />} />
           <Route path="/security/usb" element={<UsbPage />} />
           <Route path="/security/vault" element={<VaultPage />} />
+          <Route path="/security/integrity" element={<FileIntegrityPage />} />
 
           {/* Automation */}
           <Route path="/automation" element={<AutomationLandingPage />} />
@@ -208,6 +223,9 @@ export default function App() {
           <Route path="/reports/actions" element={<ActionLogPage />} />
           <Route path="/reports/export" element={<ExportPage />} />
 
+          {/* Widgets */}
+          <Route path="/widgets" element={<WidgetsPage />} />
+
           {/* Settings */}
           <Route path="/settings" element={<SettingsLandingPage />} />
           <Route path="/settings/general" element={<SettingsGeneralPage />} />
@@ -219,8 +237,11 @@ export default function App() {
           <Route path="/settings/about" element={<SettingsAboutPage />} />
 
           <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </AppShell>
+              </Routes>
+            </AppShell>
+          }
+        />
+      </Routes>
     </BrowserRouter>
   );
 }

@@ -1,4 +1,11 @@
-import { mockAppHistory, mockProcesses, mockServices, mockStartupEntries, mockUserSessions } from '../mock/perf';
+import {
+  mockAppHistory,
+  mockPerfHardwareSpecs,
+  mockProcesses,
+  mockServices,
+  mockStartupEntries,
+  mockUserSessions,
+} from '../mock/perf';
 import { mockDelay } from './_delay';
 
 export const perfApi = {
@@ -9,4 +16,5 @@ export const perfApi = {
   getUsers: () => mockDelay(mockUserSessions),
   getServices: () => mockDelay(mockServices),
   getService: (name: string) => mockDelay(mockServices.find((s) => s.name === name) ?? mockServices[0]),
+  getHardwareSpecs: () => mockDelay(mockPerfHardwareSpecs),
 };

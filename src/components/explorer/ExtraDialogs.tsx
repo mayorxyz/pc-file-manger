@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Folder, Lock, QrCode, Smartphone, Wifi } from 'lucide-react';
 import { Button, Checkbox, Input, Modal, Pill, Select } from '../ui';
-import { useVfsStore } from '../../mock/files/vfs';
+import { useVfsStore } from '../../store/vfs';
 import { filesApi } from '../../api/files';
 import { formatBytes } from '../../lib/format';
 import { toast } from '../../store/toasts';
@@ -19,7 +19,11 @@ export function FolderPickerModal({
   onPick: (path: string) => void;
 }) {
   const nodes = useVfsStore((s) => s.nodes);
-  const [selected, setSelected] = useState('C:\\Users\\Mayor\\Documents');
+  const [selected, setSelected] = useState('');
+
+  useEffect(() => {
+    filesApi.getExplorerMetadata().then((m) => setSelected((prev) => prev || m.defaultDocsPath));
+  }, []);
   const folders = nodes
     .filter((n) => n.kind === 'folder' && !n.inRecycleBin && !n.path.includes('.zip\\') && !n.path.includes('.7z\\') && !n.path.includes('.iso\\'))
     .slice(0, 32);
@@ -68,9 +72,16 @@ export function AddLocationModal({
 }) {
   const addLocation = useVfsStore((s) => s.addLocation);
   const [type, setType] = useState<'SMB' | 'FTP' | 'SFTP' | 'WebDAV'>('SMB');
-  const [host, setHost] = useState('nas.office.local');
+  const [host, setHost] = useState('');
   const [port, setPort] = useState('445');
-  const [username, setUsername] = useState('mayor');
+  const [username, setUsername] = useState('');
+
+  useEffect(() => {
+    filesApi.getExplorerMetadata().then((m) => {
+      setHost((prev) => prev || m.defaultHost);
+      setUsername((prev) => prev || m.defaultUsername);
+    });
+  }, []);
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(true);
   const [testing, setTesting] = useState(false);
@@ -230,16 +241,21 @@ export function CreateLinkModal({
   const createLink = useVfsStore((s) => s.createLink);
   const [linkType, setLinkType] = useState<'symbolic' | 'hard' | 'junction'>(defaultType);
   const [name, setName] = useState('link_target');
-  const [target, setTarget] = useState(defaultTarget ?? 'C:\\Users\\Mayor\\Documents');
+  const [target, setTarget] = useState(defaultTarget ?? '');
+  const [fallbackTarget, setFallbackTarget] = useState('');
+
+  useEffect(() => {
+    filesApi.getExplorerMetadata().then((m) => setFallbackTarget(m.defaultDocsPath));
+  }, []);
 
   useEffect(() => {
     if (open) {
       setLinkType(defaultType);
-      setTarget(defaultTarget ?? 'C:\\Users\\Mayor\\Documents');
+      setTarget(defaultTarget ?? fallbackTarget);
       const base = (defaultTarget ?? 'target').split('\\').pop() || 'target';
       setName(`${base}_link`);
     }
-  }, [open, defaultTarget, defaultType]);
+  }, [open, defaultTarget, defaultType, fallbackTarget]);
 
   return (
     <Modal
@@ -301,6 +317,11 @@ export function EncryptDecryptModal({
   const decrypt = useVfsStore((s) => s.decrypt);
   const [pw, setPw] = useState('');
   const [err, setErr] = useState<string | null>(null);
+  const [demoPassword, setDemoPassword] = useState('');
+
+  useEffect(() => {
+    filesApi.getExplorerMetadata().then((m) => setDemoPassword(m.demoExtractPasswordHint));
+  }, []);
 
   const handleSubmit = () => {
     if (mode === 'encrypt') {
@@ -313,8 +334,8 @@ export function EncryptDecryptModal({
       setPw('');
       onClose();
     } else {
-      if (pw !== 'demo123') {
-        setErr('Wrong password. Mock demo password: demo123');
+      if (pw !== demoPassword) {
+        setErr(`Wrong password. Mock demo password: ${demoPassword}`);
         return;
       }
       items.forEach((i) => decrypt(i.id));
@@ -341,7 +362,7 @@ export function EncryptDecryptModal({
     >
       <div className="space-y-2.5">
         <label className="text-xs font-medium text-[var(--text-secondary)]">
-          {mode === 'encrypt' ? 'Choose encryption password' : 'Enter password (mock: demo123)'}
+          {mode === 'encrypt' ? 'Choose encryption password' : `Enter password${demoPassword ? ` (mock: ${demoPassword})` : ''}`}
         </label>
         <Input type="password" value={pw} onChange={(e) => { setPw(e.target.value); setErr(null); }} autoFocus />
         {err && <div className="text-xs text-[var(--status-crit)]">{err}</div>}
@@ -361,6 +382,11 @@ export function SendToPhoneModal({
 }) {
   const addPhoneTransfer = useVfsStore((s) => s.addPhoneTransfer);
   const recent = useVfsStore((s) => s.phoneRecentTransfers);
+  const [pin, setPin] = useState('—');
+
+  useEffect(() => {
+    filesApi.getExplorerMetadata().then((m) => setPin(m.demoPin));
+  }, []);
 
   return (
     <Modal
@@ -394,7 +420,7 @@ export function SendToPhoneModal({
           </div>
           <div className="space-y-1">
             <div className="font-mono-label">PAIRING PIN</div>
-            <div className="font-mono text-[24px] tracking-[0.2em] font-semibold">482 910</div>
+            <div className="font-mono text-[24px] tracking-[0.2em] font-semibold">{pin}</div>
             <div className="font-mono text-xs text-[var(--text-tertiary)]">Sending {items.length} item(s) · {formatBytes(items.reduce((s, n) => s + n.size, 0))}</div>
           </div>
         </div>

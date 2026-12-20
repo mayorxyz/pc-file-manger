@@ -9,155 +9,55 @@ import { DataTable, SegmentBars, Sparkline, StatTile, TrendLineChart } from '../
 import { networkApi } from '../../api/network';
 import { toast } from '../../store/toasts';
 import type { SegmentBarDay } from '../../components/data/SegmentBars';
-import type { BackgroundDataEntry, FirewallRule, LiveConnection, TelemetryGroup, UptimeEvent } from '../../types';
-
-type UsagePeriod = 'today' | '7d' | '30d';
-
-interface AppUsageItem {
-  id: string;
-  app: string;
-  downMB: number;
-  upMB: number;
-  series: Record<UsagePeriod, number[]>;
-}
-
-const APP_USAGE_ITEMS: AppUsageItem[] = [
-  {
-    id: 'brave',
-    app: 'Brave Browser',
-    downMB: 640,
-    upMB: 94,
-    series: {
-      today: [18, 24, 52, 84, 70, 96, 112, 88, 62, 54, 42, 32],
-      '7d': [4.1, 4.8, 3.9, 5.4, 4.6, 5.1, 4.7],
-      '30d': [4.0, 4.3, 4.7, 3.8, 5.2, 4.9, 4.4, 4.8, 5.1, 4.2, 4.6, 5.0],
-    },
-  },
-  {
-    id: 'docker',
-    app: 'Docker Desktop',
-    downMB: 410,
-    upMB: 72,
-    series: {
-      today: [12, 16, 48, 92, 64, 30, 54, 46, 38, 34, 28, 20],
-      '7d': [2.8, 3.2, 2.4, 4.1, 3.5, 2.9, 3.1],
-      '30d': [2.5, 3.0, 2.7, 3.8, 2.9, 3.4, 4.0, 2.6, 3.1, 3.5, 2.8, 3.0],
-    },
-  },
-  {
-    id: 'winupd',
-    app: 'Windows Update',
-    downMB: 320,
-    upMB: 18,
-    series: {
-      today: [8, 120, 96, 42, 24, 14, 10, 6, 4, 4, 6, 4],
-      '7d': [1.2, 2.9, 0.8, 0.6, 2.4, 1.5, 2.1],
-      '30d': [0.8, 1.9, 2.6, 0.9, 0.7, 3.1, 1.2, 0.6, 2.0, 1.1, 0.8, 2.2],
-    },
-  },
-  {
-    id: 'vscode',
-    app: 'Visual Studio Code',
-    downMB: 84,
-    upMB: 22,
-    series: {
-      today: [4, 6, 12, 14, 10, 16, 12, 9, 8, 6, 5, 4],
-      '7d': [0.6, 0.8, 0.7, 0.9, 0.7, 0.6, 0.7],
-      '30d': [0.6, 0.7, 0.8, 0.6, 0.9, 0.7, 0.8, 0.6, 0.7, 0.8, 0.6, 0.7],
-    },
-  },
-  {
-    id: 'slack',
-    app: 'Slack',
-    downMB: 62,
-    upMB: 28,
-    series: {
-      today: [2, 3, 8, 12, 11, 14, 10, 9, 7, 6, 4, 4],
-      '7d': [0.5, 0.6, 0.6, 0.7, 0.5, 0.4, 0.6],
-      '30d': [0.4, 0.5, 0.6, 0.5, 0.7, 0.6, 0.5, 0.6, 0.7, 0.5, 0.5, 0.6],
-    },
-  },
-  {
-    id: 'spotify',
-    app: 'Spotify',
-    downMB: 148,
-    upMB: 9,
-    series: {
-      today: [0, 0, 14, 22, 18, 20, 24, 19, 16, 12, 8, 4],
-      '7d': [1.0, 1.1, 0.9, 1.3, 1.2, 1.4, 1.1],
-      '30d': [0.9, 1.1, 1.2, 1.0, 1.3, 1.1, 1.4, 1.0, 1.2, 1.1, 1.3, 1.0],
-    },
-  },
-];
-
-const TOTAL_USAGE_DATA: Record<UsagePeriod, { unit: string; points: SegmentBarDay[] }> = {
-  today: {
-    unit: 'MB',
-    points: [
-      ['00:00', 42, 8], ['02:00', 164, 14], ['04:00', 196, 18], ['06:00', 128, 22],
-      ['08:00', 168, 30], ['10:00', 224, 38], ['12:00', 262, 42], ['14:00', 210, 34],
-      ['16:00', 184, 28], ['18:00', 146, 22], ['20:00', 112, 16], ['22:00', 68, 12],
-    ].map(([label, down, up]) => ({
-      label: String(label),
-      total: Number(down) + Number(up),
-      segments: [
-        { key: 'down', label: 'Download', value: Number(down), color: 'var(--series-1)' },
-        { key: 'up', label: 'Upload', value: Number(up), color: 'var(--series-3)' },
-      ],
-    })),
-  },
-  '7d': {
-    unit: 'GB',
-    points: [
-      ['Mon', 1.9, 0.3], ['Tue', 2.4, 0.4], ['Wed', 1.7, 0.3], ['Thu', 2.8, 0.5],
-      ['Fri', 2.2, 0.4], ['Sat', 2.6, 0.4], ['Sun', 1.8, 0.3],
-    ].map(([label, down, up]) => ({
-      label: String(label),
-      total: Number(down) + Number(up),
-      segments: [
-        { key: 'down', label: 'Download', value: Number(down), color: 'var(--series-1)' },
-        { key: 'up', label: 'Upload', value: Number(up), color: 'var(--series-3)' },
-      ],
-    })),
-  },
-  '30d': {
-    unit: 'GB',
-    points: Array.from({ length: 24 }, (_, idx) => {
-      const day = idx + 1;
-      const down = Number((1.6 + ((idx * 7) % 13) * 0.14).toFixed(1));
-      const up = Number((0.25 + ((idx * 5) % 7) * 0.05).toFixed(1));
-      return {
-        label: `Dec ${day}`,
-        total: Number((down + up).toFixed(1)),
-        segments: [
-          { key: 'down', label: 'Download', value: down, color: 'var(--series-1)' },
-          { key: 'up', label: 'Upload', value: up, color: 'var(--series-3)' },
-        ],
-      };
-    }),
-  },
-};
+import type {
+  AppUsageItem,
+  BackgroundDataEntry,
+  DataBundleInfo,
+  FirewallRule,
+  LiveConnection,
+  SpeedCheckResult,
+  SpeedLogPoint,
+  SpeedTestMeta,
+  TelemetryGroup,
+  TotalUsageDataset,
+  UptimeEvent,
+  UsagePeriod,
+} from '../../types';
 
 function formatDataAmount(mb: number): string {
   if (mb >= 1000) return `${(mb / 1000).toFixed(2)} GB`;
   return `${Math.round(mb)} MB`;
 }
 
+function buildUsagePoints(ds: TotalUsageDataset): SegmentBarDay[] {
+  return ds.buckets.map((b) => ({
+    label: b.label,
+    total: Number((b.down + b.up).toFixed(2)),
+    segments: [
+      { key: 'down', label: 'Download', value: b.down, color: 'var(--series-1)' },
+      { key: 'up', label: 'Upload', value: b.up, color: 'var(--series-3)' },
+    ],
+  }));
+}
+
 function TotalDataUsageCard({
+  usageMap,
   period,
   onPeriodChange,
   compact = false,
 }: {
+  usageMap: Record<UsagePeriod, TotalUsageDataset> | null;
   period: UsagePeriod;
   onPeriodChange?: (p: UsagePeriod) => void;
   compact?: boolean;
 }) {
-  const dataset = TOTAL_USAGE_DATA[period];
-  const totalDown = dataset.points.reduce((sum, p) => sum + (p.segments[0]?.value ?? 0), 0);
-  const totalUp = dataset.points.reduce((sum, p) => sum + (p.segments[1]?.value ?? 0), 0);
+  const dataset = usageMap?.[period];
+  const points = dataset ? buildUsagePoints(dataset) : [];
+  const totalDown = dataset ? dataset.buckets.reduce((sum, p) => sum + p.down, 0) : 0;
+  const totalUp = dataset ? dataset.buckets.reduce((sum, p) => sum + p.up, 0) : 0;
   const totalAll = totalDown + totalUp;
   const formatVal = (v: number) =>
-    dataset.unit === 'MB' ? `${Math.round(v)} MB` : `${v.toFixed(1)} GB`;
+    !dataset ? '—' : dataset.unit === 'MB' ? `${Math.round(v)} MB` : `${v.toFixed(1)} GB`;
 
   return (
     <Card className="space-y-4 h-full flex flex-col justify-between">
@@ -166,7 +66,7 @@ function TotalDataUsageCard({
           <div className="font-mono-label">TOTAL DATA USAGE OVER TIME</div>
           <div className="flex items-baseline gap-2 mt-1">
             <span className="text-[24px] font-medium tracking-tight tabular-nums">
-              {dataset.unit === 'MB' && totalAll >= 1000
+              {dataset && dataset.unit === 'MB' && totalAll >= 1000
                 ? `${(totalAll / 1000).toFixed(2)} GB`
                 : formatVal(totalAll)}
             </span>
@@ -189,12 +89,14 @@ function TotalDataUsageCard({
         )}
       </div>
 
-      <SegmentBars
-        data={dataset.points}
-        unit={dataset.unit}
-        height={compact ? 148 : 172}
-        blockRows={compact ? 12 : 14}
-      />
+      {dataset && (
+        <SegmentBars
+          data={points}
+          unit={dataset.unit}
+          height={compact ? 148 : 172}
+          blockRows={compact ? 12 : 14}
+        />
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--border-hairline)] text-xs">
         <div className="flex items-center gap-4">
@@ -208,35 +110,33 @@ function TotalDataUsageCard({
           </span>
         </div>
         <span className="font-mono text-[11px] text-[var(--text-tertiary)] tabular-nums">
-          Avg {formatVal(totalAll / dataset.points.length)} / {period === 'today' ? '2h' : 'day'}
+          {points.length > 0 ? `Avg ${formatVal(totalAll / points.length)} / ${period === 'today' ? '2h' : 'day'}` : ''}
         </span>
       </div>
     </Card>
   );
 }
 
-interface SpeedCheckResult {
-  id: string;
-  time: string;
-  downMbps: number;
-  upMbps: number;
-  pingMs: number;
-  jitterMs: number;
-}
-
-function SpeedTestCard() {
+function SpeedTestCard({ meta }: { meta: SpeedTestMeta | null }) {
   const [phase, setPhase] = useState<'idle' | 'ping' | 'download' | 'upload' | 'done'>('idle');
   const [progress, setProgress] = useState(0);
-  const [downMbps, setDownMbps] = useState(94.2);
-  const [upMbps, setUpMbps] = useState(38.6);
-  const [pingMs, setPingMs] = useState(14);
-  const [jitterMs, setJitterMs] = useState(3);
-  const [samples, setSamples] = useState<number[]>([78, 86, 91, 95, 92, 94, 96, 94]);
-  const [history, setHistory] = useState<SpeedCheckResult[]>([
-    { id: 'sp-1', time: 'Today 09:12', downMbps: 94.2, upMbps: 38.6, pingMs: 14, jitterMs: 3 },
-    { id: 'sp-2', time: 'Yesterday 21:40', downMbps: 89.5, upMbps: 36.1, pingMs: 17, jitterMs: 4 },
-  ]);
+  const [downMbps, setDownMbps] = useState(0);
+  const [upMbps, setUpMbps] = useState(0);
+  const [pingMs, setPingMs] = useState(0);
+  const [jitterMs, setJitterMs] = useState(0);
+  const [samples, setSamples] = useState<number[]>([]);
+  const [history, setHistory] = useState<SpeedCheckResult[]>([]);
   const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!meta) return;
+    setDownMbps(meta.initialDownMbps);
+    setUpMbps(meta.initialUpMbps);
+    setPingMs(meta.initialPingMs);
+    setJitterMs(meta.initialJitterMs);
+    setSamples(meta.initialSamples);
+    setHistory(meta.history);
+  }, [meta]);
 
   useEffect(() => {
     return () => {
@@ -323,7 +223,7 @@ function SpeedTestCard() {
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="font-mono-label">INTERNET SPEED CHECK</div>
-          <div className="text-xs text-[var(--text-secondary)] mt-1">London, UK · Auto server · simulated</div>
+          <div className="text-xs text-[var(--text-secondary)] mt-1">{meta?.serverLabel ?? 'Auto server · simulated'}</div>
         </div>
         <Pill tone={pillTone}>{pillLabel}</Pill>
       </div>
@@ -441,6 +341,25 @@ function PerAppMiniCard({
 
 export function NetworkLandingPage() {
   const [period, setPeriod] = useState<UsagePeriod>('7d');
+  const [appUsage, setAppUsage] = useState<AppUsageItem[]>([]);
+  const [totalUsage, setTotalUsage] = useState<Record<UsagePeriod, TotalUsageDataset> | null>(null);
+  const [speedMeta, setSpeedMeta] = useState<SpeedTestMeta | null>(null);
+  const [bgItems, setBgItems] = useState<BackgroundDataEntry[]>([]);
+  const [bundle, setBundle] = useState<DataBundleInfo | null>(null);
+  const [uptimeEvents, setUptimeEvents] = useState<UptimeEvent[]>([]);
+
+  useEffect(() => {
+    networkApi.getAppUsage().then(setAppUsage);
+    networkApi.getTotalUsage().then(setTotalUsage);
+    networkApi.getSpeedTestMeta().then(setSpeedMeta);
+    networkApi.getBackgroundData().then(setBgItems);
+    networkApi.getDataBundle().then(setBundle);
+    networkApi.getUptimeEvents().then(setUptimeEvents);
+  }, []);
+
+  const bgTotalMB = bgItems.reduce((s, x) => s + x.volumeMB, 0);
+  const bgBlocked = bgItems.filter((x) => x.status === 'Blocked').length;
+  const bundleRemaining = bundle ? Math.max(0, bundle.capGB - bundle.usedGB) : 0;
 
   return (
     <SectionLanding
@@ -451,10 +370,10 @@ export function NetworkLandingPage() {
         <div className="space-y-4">
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
             <div className="xl:col-span-7">
-              <TotalDataUsageCard period={period} onPeriodChange={setPeriod} compact />
+              <TotalDataUsageCard usageMap={totalUsage} period={period} onPeriodChange={setPeriod} compact />
             </div>
             <div className="xl:col-span-5">
-              <SpeedTestCard />
+              <SpeedTestCard meta={speedMeta} />
             </div>
           </div>
           <div className="space-y-2.5">
@@ -465,7 +384,7 @@ export function NetworkLandingPage() {
               </Link>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              {APP_USAGE_ITEMS.slice(0, 4).map((item) => (
+              {appUsage.slice(0, 4).map((item) => (
                 <Link key={item.id} to="/network/usage" className="block">
                   <PerAppMiniCard item={item} period={period} />
                 </Link>
@@ -475,10 +394,10 @@ export function NetworkLandingPage() {
         </div>
       }
       stats={[
-        { label: 'DATA TODAY', value: '2.1 GB', sublabel: 'Wi-Fi', delta: '-14%', deltaTone: 'good' },
-        { label: 'BACKGROUND', value: '340 MB', sublabel: '6 apps', delta: '2 blocked', deltaTone: 'neutral' },
-        { label: 'BUNDLE LEFT', value: '4.2 GB', sublabel: 'of 30 GB', delta: '2 days left', deltaTone: 'bad' },
-        { label: 'UPTIME (30D)', value: '99.4%', delta: '3 events', deltaTone: 'neutral' },
+        { label: 'DATA TODAY', value: bundle ? `${bundle.dailyBurnGB} GB` : '—', sublabel: 'Wi-Fi', delta: bundle ? `${Math.round((bundle.usedGB / bundle.capGB) * 100)}% used` : undefined, deltaTone: 'neutral' },
+        { label: 'BACKGROUND', value: `${bgTotalMB} MB`, sublabel: `${bgItems.length} apps`, delta: `${bgBlocked} blocked`, deltaTone: 'neutral' },
+        { label: 'BUNDLE LEFT', value: bundle ? `${bundleRemaining.toFixed(1)} GB` : '—', sublabel: bundle ? `of ${bundle.capGB} GB` : undefined, delta: bundle ? `${bundle.daysLeft} days left` : undefined, deltaTone: 'bad' },
+        { label: 'UPTIME (30D)', value: uptimeEvents.length > 0 ? `${Math.max(0, 100 - uptimeEvents.length * 0.2).toFixed(1)}%` : '—', delta: `${uptimeEvents.length} events`, deltaTone: 'neutral' },
       ]}
     />
   );
@@ -486,10 +405,21 @@ export function NetworkLandingPage() {
 
 export function NetworkUsagePage() {
   const [period, setPeriod] = useState<UsagePeriod>('7d');
-  const [selectedAppId, setSelectedAppId] = useState<string>(APP_USAGE_ITEMS[0].id);
+  const [appUsage, setAppUsage] = useState<AppUsageItem[]>([]);
+  const [totalUsage, setTotalUsage] = useState<Record<UsagePeriod, TotalUsageDataset> | null>(null);
+  const [selectedAppId, setSelectedAppId] = useState<string>('');
+
+  useEffect(() => {
+    networkApi.getAppUsage().then((items) => {
+      setAppUsage(items);
+      if (items[0]) setSelectedAppId((curr) => curr || items[0].id);
+    });
+    networkApi.getTotalUsage().then(setTotalUsage);
+  }, []);
+
   const mult = period === 'today' ? 1 : period === '7d' ? 6.4 : 28.2;
 
-  const rows = APP_USAGE_ITEMS.map((item) => ({
+  const rows = appUsage.map((item) => ({
     id: item.id,
     app: item.app,
     down: item.downMB * mult,
@@ -498,11 +428,13 @@ export function NetworkUsagePage() {
     series: item.series[period],
   }));
 
-  const selectedItem = APP_USAGE_ITEMS.find((a) => a.id === selectedAppId) ?? APP_USAGE_ITEMS[0];
-  const selectedSeriesPoints = selectedItem.series[period].map((val, i) => ({
-    label: period === 'today' ? `${String(i * 2).padStart(2, '0')}:00` : period === '7d' ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][i] ?? `D${i + 1}` : `P${i + 1}`,
-    actual: val,
-  }));
+  const selectedItem = appUsage.find((a) => a.id === selectedAppId) ?? appUsage[0];
+  const selectedSeriesPoints = selectedItem
+    ? selectedItem.series[period].map((val, i) => ({
+        label: period === 'today' ? `${String(i * 2).padStart(2, '0')}:00` : period === '7d' ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][i] ?? `D${i + 1}` : `P${i + 1}`,
+        actual: val,
+      }))
+    : [];
 
   return (
     <div className="space-y-6">
@@ -520,56 +452,62 @@ export function NetworkUsagePage() {
         }
       />
 
-      <TotalDataUsageCard period={period} />
+      <PageStateBoundary loading={!totalUsage || appUsage.length === 0}>
+        <div className="space-y-6">
+          <TotalDataUsageCard usageMap={totalUsage} period={period} />
 
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <span className="font-mono-label">SEPARATE APP DATA GRAPHS</span>
-          <span className="text-xs text-[var(--text-secondary)]">Select an app to inspect its curve</span>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {APP_USAGE_ITEMS.map((item) => (
-            <PerAppMiniCard
-              key={item.id}
-              item={item}
-              period={period}
-              selected={item.id === selectedAppId}
-              onClick={() => setSelectedAppId(item.id)}
-            />
-          ))}
-        </div>
-      </div>
-
-      <Card className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div className="font-mono-label">APP TREND · {selectedItem.app.toUpperCase()}</div>
-            <div className="text-xs text-[var(--text-secondary)] mt-0.5">
-              {formatDataAmount((selectedItem.downMB + selectedItem.upMB) * mult)} total ({period === 'today' ? 'today' : period})
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="font-mono-label">SEPARATE APP DATA GRAPHS</span>
+              <span className="text-xs text-[var(--text-secondary)]">Select an app to inspect its curve</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {appUsage.map((item) => (
+                <PerAppMiniCard
+                  key={item.id}
+                  item={item}
+                  period={period}
+                  selected={item.id === selectedItem?.id}
+                  onClick={() => setSelectedAppId(item.id)}
+                />
+              ))}
             </div>
           </div>
-          <div className="font-mono text-xs text-[var(--text-tertiary)] tabular-nums">
-            ↓ {formatDataAmount(selectedItem.downMB * mult)} · ↑ {formatDataAmount(selectedItem.upMB * mult)}
-          </div>
-        </div>
-        <TrendLineChart
-          data={selectedSeriesPoints}
-          unit={period === 'today' ? 'MB' : 'GB'}
-          height={150}
-        />
-      </Card>
 
-      <DataTable
-        rows={rows}
-        getRowId={(r) => r.id}
-        columns={[
-          { id: 'app', header: 'Application', sortValue: (r) => r.app, cell: (r) => <span className="font-medium">{r.app}</span> },
-          { id: 'down', header: 'Download', align: 'right', sortValue: (r) => r.down, cell: (r) => <span className="font-mono text-xs tabular-nums">{formatDataAmount(r.down)}</span> },
-          { id: 'up', header: 'Upload', align: 'right', sortValue: (r) => r.up, cell: (r) => <span className="font-mono text-xs tabular-nums">{formatDataAmount(r.up)}</span> },
-          { id: 'tot', header: 'Total', align: 'right', sortValue: (r) => r.total, cell: (r) => <span className="font-mono text-xs font-medium tabular-nums">{formatDataAmount(r.total)}</span> },
-          { id: 'trend', header: 'Trend', align: 'right', cell: (r) => <div className="flex justify-end"><Sparkline data={r.series} width={76} height={22} /></div> },
-        ]}
-      />
+          {selectedItem && (
+            <Card className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="font-mono-label">APP TREND · {selectedItem.app.toUpperCase()}</div>
+                  <div className="text-xs text-[var(--text-secondary)] mt-0.5">
+                    {formatDataAmount((selectedItem.downMB + selectedItem.upMB) * mult)} total ({period === 'today' ? 'today' : period})
+                  </div>
+                </div>
+                <div className="font-mono text-xs text-[var(--text-tertiary)] tabular-nums">
+                  ↓ {formatDataAmount(selectedItem.downMB * mult)} · ↑ {formatDataAmount(selectedItem.upMB * mult)}
+                </div>
+              </div>
+              <TrendLineChart
+                data={selectedSeriesPoints}
+                unit={period === 'today' ? 'MB' : 'GB'}
+                height={150}
+              />
+            </Card>
+          )}
+
+          <DataTable
+            rows={rows}
+            getRowId={(r) => r.id}
+            columns={[
+              { id: 'app', header: 'Application', sortValue: (r) => r.app, cell: (r) => <span className="font-medium">{r.app}</span> },
+              { id: 'down', header: 'Download', align: 'right', sortValue: (r) => r.down, cell: (r) => <span className="font-mono text-xs tabular-nums">{formatDataAmount(r.down)}</span> },
+              { id: 'up', header: 'Upload', align: 'right', sortValue: (r) => r.up, cell: (r) => <span className="font-mono text-xs tabular-nums">{formatDataAmount(r.up)}</span> },
+              { id: 'tot', header: 'Total', align: 'right', sortValue: (r) => r.total, cell: (r) => <span className="font-mono text-xs font-medium tabular-nums">{formatDataAmount(r.total)}</span> },
+              { id: 'trend', header: 'Trend', align: 'right', cell: (r) => <div className="flex justify-end"><Sparkline data={r.series} width={76} height={22} /></div> },
+            ]}
+          />
+        </div>
+      </PageStateBoundary>
     </div>
   );
 }
@@ -581,9 +519,15 @@ export function BackgroundDataPage() {
     networkApi.getBackgroundData().then(setItems);
   }, []);
 
+  const totalMB = items.reduce((sum, x) => sum + x.volumeMB, 0);
+
   return (
     <div className="space-y-6">
-      <PageHeader kicker="NETWORK" title="Background data detector" subtitle="6 apps used 340 MB in the background today." />
+      <PageHeader
+        kicker="NETWORK"
+        title="Background data detector"
+        subtitle={items.length > 0 ? `${items.length} apps used ${totalMB} MB in the background today.` : 'Monitor background transfers.'}
+      />
       <PageStateBoundary>
         <div className="space-y-3">
           {items.map((item) => (
@@ -768,21 +712,36 @@ export function FirewallPage() {
 }
 
 export function DataBundlePage() {
+  const [bundle, setBundle] = useState<DataBundleInfo | null>(null);
+
+  useEffect(() => {
+    networkApi.getDataBundle().then(setBundle);
+  }, []);
+
+  const remaining = bundle ? Math.max(0, bundle.capGB - bundle.usedGB) : 0;
+  const usedPct = bundle && bundle.capGB > 0 ? Math.round((bundle.usedGB / bundle.capGB) * 100) : 0;
+
   return (
     <div className="space-y-6">
       <PageHeader kicker="NETWORK" title="Data bundle tracker" subtitle="Keep metered hotspot plans from running dry unexpectedly." />
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <StatTile label="REMAINING" value="4.2 GB" sublabel="of 30 GB" delta="Runs out in 2 days" deltaTone="bad" />
-        <StatTile label="DAILY BURN" value="2.1 GB" sublabel="average" />
-        <StatTile label="AUTO-GUARD" value="95%" sublabel="blocks heavy apps" delta="Alert at 80%" deltaTone="neutral" />
-      </div>
-      <Card className="space-y-3">
-        <div className="flex items-center justify-between">
-          <span className="font-mono-label">CYCLE USAGE · DEC 1 – DEC 31</span>
-          <span className="font-mono text-xs tabular-nums">86% used</span>
-        </div>
-        <ProgressBar value={86} tone="warn" showMarkers />
-      </Card>
+      <PageStateBoundary loading={!bundle}>
+        {bundle && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <StatTile label="REMAINING" value={`${remaining.toFixed(1)} GB`} sublabel={`of ${bundle.capGB} GB`} delta={`Runs out in ${bundle.daysLeft} days`} deltaTone="bad" />
+              <StatTile label="DAILY BURN" value={`${bundle.dailyBurnGB} GB`} sublabel="average" />
+              <StatTile label="AUTO-GUARD" value={`${bundle.criticalThresholdPct}%`} sublabel="blocks heavy apps" delta={`Alert at ${bundle.warnThresholdPct}%`} deltaTone="neutral" />
+            </div>
+            <Card className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="font-mono-label">CYCLE USAGE · {bundle.billingPeriod}</span>
+                <span className="font-mono text-xs tabular-nums">{usedPct}% used</span>
+              </div>
+              <ProgressBar value={usedPct} tone={usedPct >= bundle.warnThresholdPct ? 'warn' : 'default'} showMarkers />
+            </Card>
+          </div>
+        )}
+      </PageStateBoundary>
     </div>
   );
 }
@@ -842,20 +801,14 @@ export function TelemetryPage() {
 
 export function UptimePage() {
   const [events, setEvents] = useState<UptimeEvent[]>([]);
+  const [speedData, setSpeedData] = useState<SpeedLogPoint[]>([]);
+  const [speedMeta, setSpeedMeta] = useState<SpeedTestMeta | null>(null);
 
   useEffect(() => {
     networkApi.getUptimeEvents().then(setEvents);
+    networkApi.getSpeedLog().then(setSpeedData);
+    networkApi.getSpeedTestMeta().then(setSpeedMeta);
   }, []);
-
-  const speedData = [
-    { label: '00:00', actual: 94 },
-    { label: '04:00', actual: 88 },
-    { label: '06:42', actual: 18 },
-    { label: '09:00', actual: 92 },
-    { label: '12:00', actual: 96 },
-    { label: '15:00', actual: 82 },
-    { label: '18:00', actual: 90 },
-  ];
 
   return (
     <div className="space-y-6">
@@ -871,7 +824,7 @@ export function UptimePage() {
           <TrendLineChart data={speedData} unit="Mbps" height={190} />
         </Card>
         <div className="xl:col-span-5">
-          <SpeedTestCard />
+          <SpeedTestCard meta={speedMeta} />
         </div>
       </div>
       <DataTable

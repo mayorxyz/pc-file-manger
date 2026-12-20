@@ -82,8 +82,8 @@ import {
 import { BatchRenameModal } from '../../components/explorer/BatchRenameModal';
 import { CompareModal } from '../../components/explorer/CompareModal';
 import { TerminalPane } from '../../components/explorer/TerminalPane';
-import { useVfsStore } from '../../mock/files/vfs';
-import { joinWinPath, parentOfPath } from '../../mock/files/seed';
+import { useVfsStore } from '../../store/vfs';
+import { parentOfPath } from '../../lib/path';
 import { filesApi } from '../../api/files';
 import { useSettingsStore } from '../../store/settings';
 import { useUiStore } from '../../store/ui';
@@ -91,6 +91,7 @@ import { toast } from '../../store/toasts';
 import { formatBytes, formatDuration } from '../../lib/format';
 import { useMotion } from '../../lib/motion';
 import { cn } from '../../lib/cn';
+import type { ExplorerMetadata } from '../../types';
 import type { VfsNode, VfsSimulatedError } from '../../types/vfs';
 
 interface ExplorerTab {
@@ -102,7 +103,6 @@ interface ExplorerTab {
 
 const ARCHIVE_EXTS = new Set(['zip', '7z', 'rar', 'tar', 'gz', 'iso']);
 const INVALID_NAME_RX = /[<>:"/\\|?*]/;
-const AVAILABLE_TAGS = ['Work', 'Personal', 'Finance', 'Important', 'Backup'];
 
 function labelFromPath(p: string): string {
   const clean = p.replace(/\\+$/, '');
@@ -225,14 +225,14 @@ export function ExplorerPage() {
   const tickTransfers = useVfsStore((s) => s.tickTransfers);
   const loadStressFolder = useVfsStore((s) => s.loadStressFolder);
 
+  // Explorer metadata from mock API
+  const [meta, setMeta] = useState<ExplorerMetadata | null>(null);
+
   // Tabs & dual pane state
-  const [tabs, setTabs] = useState<ExplorerTab[]>([
-    { id: 't1', path: 'C:\\Users\\Mayor\\Documents', back: [], forward: [] },
-    { id: 't2', path: 'C:\\Users\\Mayor\\Downloads', back: [], forward: [] },
-  ]);
-  const [activeTabId, setActiveTabId] = useState('t1');
+  const [tabs, setTabs] = useState<ExplorerTab[]>([]);
+  const [activeTabId, setActiveTabId] = useState('');
   const [dualPane, setDualPane] = useState(false);
-  const [otherPanePath, setOtherPanePath] = useState('D:\\Backup');
+  const [otherPanePath, setOtherPanePath] = useState('');
   const [activePane, setActivePane] = useState<'primary' | 'secondary'>('primary');
 
   // Selection & filter & inline rename
@@ -262,7 +262,19 @@ export function ExplorerPage() {
   const [renamingPinId, setRenamingPinId] = useState<string | null>(null);
   const [pinDraft, setPinDraft] = useState('');
   const [newerThanOpen, setNewerThanOpen] = useState(false);
-  const [newerDate, setNewerDate] = useState('2026-12-10');
+  const [newerDate, setNewerDate] = useState('');
+
+  useEffect(() => {
+    filesApi.getExplorerMetadata().then((m) => {
+      setMeta(m);
+      setTabs((prev) =>
+        prev.length > 0 ? prev : m.defaultTabs.map((t) => ({ id: t.id, path: t.path, back: [], forward: [] })),
+      );
+      setActiveTabId((prev) => prev || m.defaultTabs[0]?.id || '');
+      setOtherPanePath((prev) => prev || m.defaultOtherPanePath);
+      setNewerDate((prev) => prev || m.defaultNewerThanDate);
+    });
+  }, []);
 
   // Dialogs
   const [terminalOpen, setTerminalOpen] = useState(false);
@@ -291,7 +303,7 @@ export function ExplorerPage() {
   const [dropTarget, setDropTarget] = useState<string | null>(null);
 
   const activeTab = tabs.find((t) => t.id === activeTabId) ?? tabs[0];
-  const currentPath = activeTab.path;
+  const currentPath = activeTab?.path ?? '';
   const viewPrefs = folderViews[currentPath] ?? { viewMode: 'details', sortKey: 'name', sortDir: 'asc' };
 
   // Keep transfers ticking live
@@ -349,7 +361,7 @@ export function ExplorerPage() {
   );
 
   const goBack = () => {
-    if (activeTab.back.length === 0) return;
+    if (!activeTab || activeTab.back.length === 0) return;
     const prevPath = activeTab.back[activeTab.back.length - 1];
     setTabs((prev) =>
       prev.map((t) =>
@@ -362,7 +374,7 @@ export function ExplorerPage() {
   };
 
   const goForward = () => {
-    if (activeTab.forward.length === 0) return;
+    if (!activeTab || activeTab.forward.length === 0) return;
     const nextP = activeTab.forward[0];
     setTabs((prev) =>
       prev.map((t) =>
@@ -840,7 +852,7 @@ export function ExplorerPage() {
         )}
         {node && (
           <div className="grid grid-cols-2 gap-0.5 px-1 pb-1">
-            {['Notepad', 'VS Code', 'Photos', 'Media Player'].map((app) => (
+            {(meta?.quickOpenApps ?? []).map((app) => (
               <button
                 key={app}
                 type="button"
@@ -903,7 +915,7 @@ export function ExplorerPage() {
         {targetNodes.length > 0 && (
           <div className="px-2.5 py-1 flex flex-wrap items-center gap-1">
             <Tag size={11} className="text-[var(--text-tertiary)] mr-0.5" />
-            {AVAILABLE_TAGS.map((tg) => (
+            {(meta?.availableTags ?? []).map((tg) => (
               <button
                 key={tg}
                 type="button"
@@ -927,10 +939,10 @@ export function ExplorerPage() {
 
         <div className="px-2.5 py-1 text-[10px] font-mono text-[var(--text-tertiary)] uppercase">Send to</div>
         <div className="grid grid-cols-2 gap-0.5 px-1 pb-1">
-          <button type="button" onClick={() => { setContextMenu(null); queueOrRunTransfer(targetNodes.map((n) => n.id), 'E:\\', 'copy'); }} className="px-1.5 py-1 text-[11px] rounded-[4px] bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-hover)] cursor-pointer">USB E:</button>
+          <button type="button" onClick={() => { setContextMenu(null); if (meta) queueOrRunTransfer(targetNodes.map((n) => n.id), meta.defaultUsbPath, 'copy'); }} className="px-1.5 py-1 text-[11px] rounded-[4px] bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-hover)] cursor-pointer">USB {meta?.defaultUsbPath.replace(/\\+$/, '') ?? ''}</button>
           <button type="button" onClick={() => { setContextMenu(null); setSendPhoneOpen(true); }} className="px-1.5 py-1 text-[11px] rounded-[4px] bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-hover)] cursor-pointer inline-flex items-center justify-center gap-1"><Smartphone size={11} />Phone</button>
           <button type="button" onClick={() => { setContextMenu(null); toast.success('Prepared email draft (simulated)'); }} className="px-1.5 py-1 text-[11px] rounded-[4px] bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-hover)] cursor-pointer">Email</button>
-          <button type="button" onClick={() => { setContextMenu(null); if (node) createFile('C:\\Users\\Mayor\\Desktop', `${node.name}.lnk`, `Target=${node.path}`); toast.success('Sent shortcut to Desktop'); }} className="px-1.5 py-1 text-[11px] rounded-[4px] bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-hover)] cursor-pointer">Desktop</button>
+          <button type="button" onClick={() => { setContextMenu(null); if (node && meta) createFile(meta.defaultDesktopPath, `${node.name}.lnk`, `Target=${node.path}`); toast.success('Sent shortcut to Desktop'); }} className="px-1.5 py-1 text-[11px] rounded-[4px] bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-hover)] cursor-pointer">Desktop</button>
         </div>
 
         <div className="my-1 border-t border-[var(--border-hairline)]" />
@@ -951,6 +963,17 @@ export function ExplorerPage() {
       </div>
     );
   };
+
+  if (!meta || !activeTab) {
+    return (
+      <div className="space-y-4">
+        <PageHeader kicker="FILES" title="Explorer" subtitle="Loading virtual filesystem…" />
+        <Card className="p-4 space-y-2.5">
+          {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-7 w-full" />)}
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -1025,7 +1048,7 @@ export function ExplorerPage() {
             ))}
             <button
               type="button"
-              onClick={() => openNewTab('C:\\Users\\Mayor\\Projects')}
+              onClick={() => openNewTab(meta.defaultNewTabPath)}
               className="h-8 w-8 rounded-[var(--radius-control)] border border-[var(--border-hairline)] flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] cursor-pointer shrink-0"
               title="New tab (Ctrl+T)"
             >
@@ -1131,11 +1154,11 @@ export function ExplorerPage() {
                 {newMenuOpen && (
                   <div className="absolute left-0 mt-1 z-40 w-44 p-1 rounded-[var(--radius-control)] bg-[var(--bg-surface)] border border-[var(--border-strong)] shadow-lg space-y-0.5">
                     {[
-                      { label: 'Folder', fn: () => createFolder(currentPath, 'New folder') },
+                      { label: 'Folder', fn: () => createFolder(currentPath, meta.defaultNewFolderName) },
                       { label: 'Text file (.txt)', fn: () => createFile(currentPath, 'notes.txt', '') },
                       { label: 'Markdown (.md)', fn: () => createFile(currentPath, 'readme.md', '# New Note\n') },
                       { label: 'HTML (.html)', fn: () => createFile(currentPath, 'index.html', '<!doctype html>\n<html></html>') },
-                      { label: 'Shortcut (.lnk)', fn: () => createFile(currentPath, 'Shortcut.lnk', 'Target=C:\\Users\\Mayor') },
+                      { label: 'Shortcut (.lnk)', fn: () => createFile(currentPath, 'Shortcut.lnk', `Target=${meta.defaultUserRoot}`) },
                     ].map((opt) => (
                       <button
                         key={opt.label}
@@ -1352,7 +1375,7 @@ export function ExplorerPage() {
                     {d.kind === 'usb' && !d.ejected && (
                       <button
                         type="button"
-                        onClick={() => { ejectUsb(); toast.success('Safe to remove E:\\', 'Reconnect via Dev panel (Ctrl+Shift+D).'); }}
+                        onClick={() => { ejectUsb(); toast.success(`Safe to remove ${d.path}`, 'Reconnect via Dev panel (Ctrl+Shift+D).'); }}
                         className="text-[10px] font-mono text-[var(--text-tertiary)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
                       >
                         Eject
@@ -1361,7 +1384,7 @@ export function ExplorerPage() {
                     {d.kind === 'iso' && (
                       <button
                         type="button"
-                        onClick={() => { unmountIso(); toast.show('Ejected F:\\ ISO'); }}
+                        onClick={() => { unmountIso(); toast.show(`Ejected ${d.name}`); }}
                         className="text-[10px] font-mono text-[var(--text-tertiary)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
                       >
                         Eject
@@ -1443,7 +1466,7 @@ export function ExplorerPage() {
                   iconLeft={<Database size={12} />}
                   onClick={() => {
                     loadStressFolder();
-                    navigateTo('C:\\Users\\Mayor\\Projects\\stress_5000');
+                    navigateTo(meta.defaultStressPath);
                     toast.success('Loaded 5,000-item folder', 'Virtualized scrolling active.');
                   }}
                 >
@@ -1659,8 +1682,8 @@ export function ExplorerPage() {
                     <span className="font-mono text-[11px] truncate">{otherPanePath}</span>
                     <div className="flex gap-1 shrink-0">
                       <Button size="sm" variant="ghost" onClick={() => setOtherPanePath(parentOfPath(otherPanePath))}><ArrowUp size={12} /></Button>
-                      <Button size="sm" variant="ghost" onClick={() => setOtherPanePath('D:\\Backup')}>D:\</Button>
-                      <Button size="sm" variant="ghost" onClick={() => setOtherPanePath('E:\\')}>E:\</Button>
+                      <Button size="sm" variant="ghost" onClick={() => setOtherPanePath(meta.defaultOtherPanePath)}>{meta.defaultOtherPanePath.slice(0, 3)}</Button>
+                      <Button size="sm" variant="ghost" onClick={() => setOtherPanePath(meta.defaultUsbPath)}>{meta.defaultUsbPath.replace(/\\$/, '')}</Button>
                     </div>
                   </div>
                   <div className="flex-1 overflow-y-auto divide-y divide-[var(--border-hairline)]">
@@ -1908,7 +1931,7 @@ export function ExplorerPage() {
         footer={<Button variant="primary" onClick={() => setOpenWithOtherOpen(false)}>Close</Button>}
       >
         <div className="space-y-1.5">
-          {['Notepad', 'VS Code', 'Photos', 'VLC Media Player', '7-Zip File Manager', 'Hex Inspector'].map((app) => (
+          {meta.allOpenApps.map((app) => (
             <button
               key={app}
               type="button"

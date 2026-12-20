@@ -21,6 +21,12 @@ export interface SegmentBarsProps {
   animate?: boolean;
   /** Render a compact, axis-free bar series for inline trend indicators */
   compact?: boolean;
+  /** Decimal places for tooltip values (default 1) */
+  decimals?: number;
+  /** Optional index range [start, end] (inclusive) to highlight while dimming other bars */
+  highlightedRange?: [number, number] | null;
+  /** Optional horizontal gap override for denser bar series */
+  barGapClassName?: string;
   className?: string;
 }
 
@@ -34,6 +40,9 @@ export function SegmentBars({
   getGroupLabel,
   animate = true,
   compact = false,
+  decimals = 1,
+  highlightedRange = null,
+  barGapClassName,
   className,
 }: SegmentBarsProps) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
@@ -80,12 +89,14 @@ export function SegmentBars({
           'flex items-end w-full pb-[1px]',
           compact
             ? 'gap-px'
-            : 'gap-[6px] sm:gap-[8px] border-b border-[var(--border-hairline)]',
+            : cn(barGapClassName ?? 'gap-[6px] sm:gap-[8px]', 'border-b border-[var(--border-hairline)]'),
         )}
         style={{ height }}
       >
         {data.map((day, idx) => {
           const isHovered = hoveredIdx === idx;
+          const inHighlight =
+            highlightedRange === null || (idx >= highlightedRange[0] && idx <= highlightedRange[1]);
           const totalRows =
             day.total > 0
               ? Math.max(1, Math.min(blockRows, Math.round((day.total / peak) * blockRows)))
@@ -128,9 +139,11 @@ export function SegmentBars({
                       maxWidth: '100%',
                       height: rowHeight,
                       opacity: visible
-                        ? hoveredIdx !== null && !isHovered
-                          ? 0.35
-                          : 1
+                        ? !inHighlight
+                          ? 0.25
+                          : hoveredIdx !== null && !isHovered
+                            ? 0.35
+                            : 1
                         : 0,
                       transform: visible ? 'translateY(0)' : 'translateY(6px)',
                       transition: `opacity 220ms ease ${rIdxFromBottom * 10}ms, transform 320ms cubic-bezier(0.22, 1, 0.36, 1) ${rIdxFromBottom * 10}ms`,
@@ -210,7 +223,7 @@ export function SegmentBars({
               {hovered.label}
             </span>
             <span className="font-mono text-[11px] font-medium text-[var(--text-primary)] tabular-nums">
-              {hovered.total.toFixed(1)} {unit}
+              {hovered.total.toFixed(decimals)}{unit === '%' ? '%' : ` ${unit}`}
             </span>
           </div>
           <div className="space-y-0.5">
@@ -227,7 +240,7 @@ export function SegmentBars({
                   {seg.label}
                 </span>
                 <span className="font-mono text-[11px] text-[var(--text-primary)] tabular-nums">
-                  {seg.value.toFixed(1)} {unit}
+                  {seg.value.toFixed(decimals)}{unit === '%' ? '%' : ` ${unit}`}
                 </span>
               </div>
             ))}

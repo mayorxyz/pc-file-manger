@@ -2,12 +2,15 @@ import type {
   AnalyzedFileRow,
   DevCacheProject,
   DriveInfo,
+  DriveWipeConfig,
   DuplicateGroup,
   FolderSummary,
   JunkCategory,
   RecycleItem,
   StorageCategoryBreakdown,
   StorageDayPoint,
+  StorageForecastMeta,
+  StorageForecastPoint,
 } from '../types';
 import { GB, MB } from '../lib/format';
 
@@ -617,3 +620,46 @@ export function getMock5000Files(): AnalyzedFileRow[] {
   });
   return cached5k;
 }
+
+export const mockStorageForecast: StorageForecastPoint[] = [
+  { label: 'Nov 1', actual: 162 },
+  { label: 'Nov 15', actual: 171 },
+  { label: 'Dec 1', actual: 184 },
+  { label: 'Dec 18', actual: 196, projected: 196 },
+  { label: 'Jan 1', projected: 208 },
+  { label: 'Jan 15', projected: 221 },
+  { label: 'Feb 5', projected: 237 },
+];
+
+export const mockStorageForecastMeta: StorageForecastMeta = {
+  weeksRemaining: 7,
+  projectedFullDate: 'Feb 5, 2027',
+  dailyGrowthGB: 0.82,
+  scenarioExtraWeeks: 4,
+  reclaimableTargetGB: 18.4,
+  driveId: 'c',
+};
+
+export const mockDriveWipeConfigs: DriveWipeConfig[] = [
+  { id: 'c', path: 'C:\\', label: 'Windows', minutesPerPass: 4 },
+  { id: 'd', path: 'D:\\', label: 'Projects & Archive', minutesPerPass: 18 },
+  { id: 'e', path: 'E:\\', label: 'SanDisk USB', minutesPerPass: 6 },
+];
+
+export const mockCleanupOverview = {
+  reclaimableBytes: 18.4 * GB,
+  candidateFiles: 41842,
+  safeQuickCleanBytes: 9.3 * GB,
+  safeQuickCleanFiles: 25364,
+  oldUnusedBytes: 8.1 * GB,
+  largeFilesCount: 14,
+  freeDeltaWeekGB: -6.2,
+  reclaimDeltaGB: 3.1,
+  dailyGrowthShortGB: 0.8,
+  segments: [
+    { label: 'Junk', value: 9.9 * GB, color: 'var(--series-1)' },
+    { label: 'Dev caches', value: 4.8 * GB, color: 'var(--series-2)' },
+    { label: 'Duplicates', value: 2.0 * GB, color: 'var(--series-3)' },
+    { label: 'Recycle Bin', value: 1.7 * GB, color: 'var(--series-4)' },
+  ],
+};

@@ -1,4 +1,4 @@
-import { mockDebloatApps, mockInstalledApps } from '../mock/domains';
+import { mockDebloatApps, mockInstalledApps } from '../mock/apps';
 import { mockDelay } from './_delay';
 
 export const appsApi = {

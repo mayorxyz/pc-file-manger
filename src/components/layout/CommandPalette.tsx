@@ -5,6 +5,8 @@ import { ROUTE_GROUPS } from '../../routes.config';
 import { useUiStore } from '../../store/ui';
 import { toast } from '../../store/toasts';
 import { cn } from '../../lib/cn';
+import { storageApi } from '../../api/storage';
+import { formatBytes } from '../../lib/format';
 
 interface PaletteItem {
   id: string;
@@ -20,11 +22,20 @@ export function CommandPalette() {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(0);
+  const [driveLetter, setDriveLetter] = useState('');
+  const [junkBytes, setJunkBytes] = useState(0);
+
+  useEffect(() => {
+    storageApi.getDrive('c').then((d) => setDriveLetter(d.letter));
+    storageApi.getJunkCategories().then((cats) => setJunkBytes(cats.reduce((s, c) => s + c.sizeBytes, 0)));
+  }, []);
 
   const items = useMemo<PaletteItem[]>(() => {
+    const scanLabel = driveLetter ? `Scan ${driveLetter}` : 'Scan primary drive';
+    const junkSub = junkBytes > 0 ? `Review ${formatBytes(junkBytes, 1)} of temporary files` : 'Review temporary files';
     const actions: PaletteItem[] = [
-      { id: 'act-scan', label: 'Scan C:', subtitle: 'Run disk space scan on system drive', kind: 'Action', onSelect: () => { navigate('/storage/drives/c'); toast.success('Scanning C:', 'Simulated indexing started.'); } },
-      { id: 'act-junk', label: 'Clean junk', subtitle: 'Review 9.9 GB of temporary files', kind: 'Action', onSelect: () => navigate('/storage/cleanup/junk') },
+      { id: 'act-scan', label: scanLabel, subtitle: 'Run disk space scan on system drive', kind: 'Action', onSelect: () => { navigate('/storage/drives/c'); toast.success(`Scanning ${driveLetter || 'primary drive'}`, 'Simulated indexing started.'); } },
+      { id: 'act-junk', label: 'Clean junk', subtitle: junkSub, kind: 'Action', onSelect: () => navigate('/storage/cleanup/junk') },
       { id: 'act-dup', label: 'Find duplicates', subtitle: 'Inspect duplicate file groups', kind: 'Action', onSelect: () => navigate('/storage/cleanup/duplicates') },
       { id: 'act-task', label: 'End task…', subtitle: 'Open process manager to stop a running app', kind: 'Action', onSelect: () => navigate('/performance/processes') },
       { id: 'act-bios', label: 'Restart to firmware', subtitle: 'Open UEFI / BIOS reboot helper', kind: 'Action', onSelect: () => navigate('/system/firmware') },
@@ -35,7 +46,12 @@ export function CommandPalette() {
       { id: 'act-shred', label: 'Shred (secure delete)', subtitle: 'Multi-pass irreversible wipe dialog', kind: 'Action', onSelect: () => navigate('/files/explorer?tool=shred') },
       { id: 'act-terminal', label: 'Open terminal pane', subtitle: 'Toggle docked PowerShell / CMD / WSL terminal', kind: 'Action', onSelect: () => navigate('/files/explorer?tool=terminal') },
       { id: 'act-add-loc', label: 'Add network location', subtitle: 'Connect SMB, FTP, SFTP, or WebDAV share', kind: 'Action', onSelect: () => navigate('/files/explorer?tool=add-location') },
-      { id: 'act-mount-iso', label: 'Mount ISO as F:\\', subtitle: 'Mount seeded Windows 11 ISO into sidebar Drives', kind: 'Action', onSelect: () => navigate('/files/explorer?tool=mount-iso') },
+      { id: 'act-mount-iso', label: 'Mount ISO image', subtitle: 'Mount seeded ISO into sidebar Drives', kind: 'Action', onSelect: () => navigate('/files/explorer?tool=mount-iso') },
+      { id: 'act-leftovers', label: 'Scan for leftover files', subtitle: 'Find folders, files, and registry entries from removed apps', kind: 'Action', onSelect: () => navigate('/storage/leftovers') },
+      { id: 'act-integrity', label: 'Check file integrity', subtitle: 'Verify a downloaded file hash (SHA-256, SHA-1, MD5)', kind: 'Action', onSelect: () => navigate('/security/integrity') },
+      { id: 'act-temperature', label: 'Check temperatures and fans', subtitle: 'View live CPU, GPU, SSD temps and fan speeds', kind: 'Action', onSelect: () => navigate('/system/temperature') },
+      { id: 'act-downloads', label: 'Open Downloads', subtitle: 'Add, pause, resume, and organize file downloads', kind: 'Action', onSelect: () => navigate('/files/downloads') },
+      { id: 'act-widgets', label: 'Open Widgets', subtitle: 'Browse and arrange live desktop widgets', kind: 'Action', onSelect: () => navigate('/widgets') },
     ];
     const routes: PaletteItem[] = ROUTE_GROUPS.flatMap((g) => [
       { id: `r-${g.id}`, label: g.label, subtitle: g.landingPath, kind: 'Route' as const, onSelect: () => navigate(g.landingPath) },
@@ -48,7 +64,7 @@ export function CommandPalette() {
       })),
     ]);
     return [...actions, ...routes];
-  }, [navigate]);
+  }, [navigate, driveLetter, junkBytes]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

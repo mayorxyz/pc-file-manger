@@ -46,11 +46,11 @@
   --series-warn: #C27B1A;
   --series-crit: #C24545;
 
-/* :root (light theme): near-black to light grey */
---storage-apps:   #141414; /* near black */
---storage-media:  #5A5A56; /* dark grey */
---storage-system: #9A9A94; /* mid grey */
---storage-other:  #C9C9C2; /* light grey */
+/* :root (light theme): distinct, muted category tones */
+--storage-apps:   #3E5C76; /* muted slate blue */
+--storage-media:  #4C7561; /* muted sage green */
+--storage-system: #96734B; /* muted warm ochre */
+--storage-other:  #7D6D82; /* muted dusty mauve */
 
   /* Typography */
   --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -124,11 +124,11 @@
   --series-warn: #E5A03E;
   --series-crit: #E56464;
 
-/* .dark, [data-theme='dark']: near-white to dark grey */
---storage-apps:   #F2F2EF; /* near white */
---storage-media:  #B4B4AF; /* light grey */
---storage-system: #787873; /* mid grey */
---storage-other:  #4A4A4F; /* dark grey */
+/* .dark, [data-theme='dark']: distinct, muted category tones */
+--storage-apps:   #6B8EAB; /* soft slate blue */
+--storage-media:  #6E9C84; /* soft sage green */
+--storage-system: #B39264; /* soft warm ochre */
+--storage-other:  #94849C; /* soft dusty mauve */
 
   --shadow-popover: 0 12px 32px -4px rgba(0, 0, 0, 0.55), 0 0 0 1px #2E2E33;
   --shadow-modal: 0 24px 56px -12px rgba(0, 0, 0, 0.72), 0 0 0 1px #2E2E33;

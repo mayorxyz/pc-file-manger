@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertTriangle, Flame, HardDrive } from 'lucide-react';
 import { Button, Card, Input, Modal, ProgressBar, Select } from '../ui';
-import { useVfsStore } from '../../mock/files/vfs';
+import { useVfsStore } from '../../store/vfs';
+import { storageApi } from '../../api/storage';
 import { formatBytes } from '../../lib/format';
 import { toast } from '../../store/toasts';
+import type { DriveInfo, DriveWipeConfig } from '../../types';
 import type { VfsNode } from '../../types/vfs';
 
 export function ShredModal({
@@ -116,12 +118,23 @@ export function ShredModal({
 }
 
 export function WipeFreeSpaceCard() {
-  const [drive, setDrive] = useState('C:\\');
+  const [configs, setConfigs] = useState<DriveWipeConfig[]>([]);
+  const [drives, setDrives] = useState<DriveInfo[]>([]);
+  const [drive, setDrive] = useState('');
   const [passes, setPasses] = useState(1);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(0);
 
-  const etaMin = (drive === 'C:\\' ? 4 : drive === 'D:\\' ? 28 : 6) * passes;
+  useEffect(() => {
+    Promise.all([storageApi.getDriveWipeConfigs(), storageApi.getDrives()]).then(([cfgs, ds]) => {
+      setConfigs(cfgs);
+      setDrives(ds);
+      if (cfgs[0]) setDrive(cfgs[0].path);
+    });
+  }, []);
+
+  const selectedConfig = configs.find((c) => c.path === drive) ?? configs[0];
+  const etaMin = (selectedConfig?.minutesPerPass ?? 0) * passes;
 
   const startWipe = () => {
     setRunning(true);
@@ -152,9 +165,15 @@ export function WipeFreeSpaceCard() {
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <Select value={drive} onChange={(e) => setDrive(e.target.value)}>
-          <option value="C:\\">C:\ (41 GB free)</option>
-          <option value="D:\\">D:\ (312 GB free)</option>
-          <option value="E:\\">E:\ USB (46 GB free)</option>
+          {configs.map((cfg) => {
+            const drv = drives.find((d) => d.id === cfg.id);
+            const freeText = drv ? ` (${formatBytes(drv.freeBytes, 0)} free)` : '';
+            return (
+              <option key={cfg.id} value={cfg.path}>
+                {cfg.label}{freeText}
+              </option>
+            );
+          })}
         </Select>
         <Select value={String(passes)} onChange={(e) => setPasses(Number(e.target.value))}>
           <option value="1">1 pass zeros</option>

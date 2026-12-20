@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Columns, Link2, Plus, Terminal, X } from 'lucide-react';
-import { useVfsStore } from '../../mock/files/vfs';
-import { joinWinPath, parentOfPath } from '../../mock/files/seed';
+import { useVfsStore } from '../../store/vfs';
+import { joinWinPath, parentOfPath } from '../../lib/path';
+import { filesApi } from '../../api/files';
 import { formatBytes } from '../../lib/format';
+import type { ExplorerMetadata } from '../../types';
 
 type ShellType = 'PowerShell' | 'CMD' | 'WSL';
 
@@ -28,20 +30,20 @@ const mkLine = (text: string, tone: TermLine['tone'] = 'default'): TermLine => (
   tone,
 });
 
-function promptFor(shell: ShellType, cwd: string): string {
+function promptFor(shell: ShellType, cwd: string, username: string): string {
   if (shell === 'PowerShell') return `PS ${cwd}> `;
   if (shell === 'CMD') return `${cwd}>`;
   const wsl = cwd.replace(/^C:\\/i, '/mnt/c/').replace(/\\/g, '/');
-  return `mayor@desktop:${wsl}$ `;
+  return `${username || 'user'}@desktop:${wsl}$ `;
 }
 
-function createSession(shell: ShellType, cwd: string): TermSession {
+function createSession(shell: ShellType, cwd: string, versions?: ExplorerMetadata['shellVersions']): TermSession {
   const banner =
     shell === 'PowerShell'
-      ? 'Windows PowerShell 7.4 (DiskPilot simulated terminal). Type "help" for commands.'
+      ? `${versions?.powershell ?? 'Windows PowerShell'} (DiskPilot simulated terminal). Type "help" for commands.`
       : shell === 'CMD'
         ? 'Microsoft Windows [Simulated CMD]. Type "help" for commands.'
-        : 'Ubuntu 24.04 LTS (WSL mock shell). Type "help" for commands.';
+        : `${versions?.wsl ?? 'WSL'} (mock shell). Type "help" for commands.`;
   return {
     id: `ts-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     shell,
@@ -72,6 +74,7 @@ export function TerminalPane({
   const copy = useVfsStore((s) => s.copy);
   const getByPath = useVfsStore((s) => s.getByPath);
 
+  const [meta, setMeta] = useState<ExplorerMetadata | null>(null);
   const [height, setHeight] = useState(240);
   const [syncPath, setSyncPath] = useState(true);
   const [sessions, setSessions] = useState<TermSession[]>(() => [
@@ -81,6 +84,10 @@ export function TerminalPane({
   const [splitId, setSplitId] = useState<string | null>(null);
   const [inputs, setInputs] = useState<Record<string, string>>({});
   const scrollRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  useEffect(() => {
+    filesApi.getExplorerMetadata().then(setMeta);
+  }, []);
 
   // Sync terminal cwd when explorer path changes
   useEffect(() => {
@@ -95,7 +102,7 @@ export function TerminalPane({
     setSessions((prev) =>
       prev.map((s) => {
         if (s.id !== sessionId) return s;
-        const echo = mkLine(`${promptFor(s.shell, s.cwd)}${rawCmd}`, 'muted');
+        const echo = mkLine(`${promptFor(s.shell, s.cwd, meta?.defaultUsername ?? 'user')}${rawCmd}`, 'muted');
         if (!cmd) return { ...s, lines: [...s.lines, echo] };
 
         // Pending delete confirmation
@@ -156,7 +163,7 @@ export function TerminalPane({
         if (verb === 'cd') {
           if (!rest || rest === '.') return append([]);
           let target = rest === '..' ? parentOfPath(s.cwd) : rest.includes(':') || rest.startsWith('\\\\') ? rest : joinWinPath(s.cwd, rest);
-          if (target === 'C:') target = 'C:\\Users\\Mayor';
+          if (target === 'C:' && meta) target = meta.defaultUserRoot;
           if (syncPath) onNavigateExplorer(target);
           return append([mkLine(`Changed directory to ${target}`, 'muted')], target);
         }
@@ -204,9 +211,9 @@ export function TerminalPane({
             mkLine('nothing to commit, working tree clean'),
           ]);
         }
-        if (cmd.toLowerCase() === 'node -v') return append([mkLine('v22.12.0')]);
-        if (cmd.toLowerCase() === 'npm -v') return append([mkLine('10.9.2')]);
-        if (cmd.toLowerCase() === 'python --version') return append([mkLine('Python 3.12.8')]);
+        if (cmd.toLowerCase() === 'node -v') return append([mkLine(meta?.shellVersions.node ?? '—')]);
+        if (cmd.toLowerCase() === 'npm -v') return append([mkLine(meta?.shellVersions.npm ?? '—')]);
+        if (cmd.toLowerCase() === 'python --version') return append([mkLine(meta?.shellVersions.python ?? '—')]);
         if (verb.startsWith('./') || verb.endsWith('.ps1') || verb.endsWith('.bat') || verb.endsWith('.js') || verb.endsWith('.py')) {
           return append([
             mkLine(`[mock] Running ${cmd}…`, 'muted'),
@@ -233,7 +240,7 @@ export function TerminalPane({
   if (!open) return null;
 
   const addTab = (shell: ShellType) => {
-    const next = createSession(shell, explorerPath);
+    const next = createSession(shell, explorerPath, meta?.shellVersions);
     setSessions((prev) => [...prev, next]);
     setActiveId(next.id);
   };
@@ -257,7 +264,7 @@ export function TerminalPane({
     const other = sessions.find((s) => s.id !== activeId);
     if (other) setSplitId(other.id);
     else {
-      const next = createSession('CMD', explorerPath);
+      const next = createSession('CMD', explorerPath, meta?.shellVersions);
       setSessions((prev) => [...prev, next]);
       setSplitId(next.id);
     }
@@ -313,7 +320,7 @@ export function TerminalPane({
           }}
           className="flex items-center px-3 py-1.5 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] font-mono text-[11.5px]"
         >
-          <span className="text-[var(--text-tertiary)] shrink-0 mr-1.5 select-none">{promptFor(s.shell, s.cwd)}</span>
+          <span className="text-[var(--text-tertiary)] shrink-0 mr-1.5 select-none">{promptFor(s.shell, s.cwd, meta?.defaultUsername ?? 'user')}</span>
           <input
             value={val}
             onChange={(e) => setInputs((prev) => ({ ...prev, [s.id]: e.target.value }))}

@@ -1,7 +1,7 @@
 import React from 'react';
 import { RotateCcw, Shield, Usb, X } from 'lucide-react';
 import { useUiStore } from '../../store/ui';
-import { useVfsStore } from '../../mock/files/vfs';
+import { useVfsStore } from '../../store/vfs';
 import { toast } from '../../store/toasts';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { Toggle } from '../ui/Toggle';

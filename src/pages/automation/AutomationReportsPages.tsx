@@ -6,10 +6,19 @@ import { Button, Card, Input, Modal, Pill, SegmentedControl, Select, Toggle } fr
 import { DataTable } from '../../components/data';
 import { SegmentedProgress } from '../../components/explorer/SegmentedProgress';
 import { automationApi } from '../../api/automation';
-import { useVfsStore } from '../../mock/files/vfs';
+import { useVfsStore } from '../../store/vfs';
+import { useActionLogStore } from '../../store/actionLog';
 import { formatBytes } from '../../lib/format';
 import { toast } from '../../store/toasts';
-import type { ActionLogEntry, AutomationRule, PowerProfile } from '../../types';
+import type {
+  ActionLogEntry,
+  AlertThresholdItem,
+  AutomationRule,
+  AutomationRuleTemplate,
+  ExportFormatOption,
+  MaintenanceConfig,
+  PowerProfile,
+} from '../../types';
 
 const autoMetric =
   'text-[clamp(20px,2.2vw,24px)] leading-none font-medium tracking-[-0.03em] tabular-nums';
@@ -25,33 +34,96 @@ function AutoStat({ label, value, hint }: { label: string; value: string; hint?:
 }
 
 export function AutomationLandingPage() {
+  const [rules, setRules] = useState<AutomationRule[]>([]);
+  const [profiles, setProfiles] = useState<PowerProfile[]>([]);
+  const [maintenance, setMaintenance] = useState<MaintenanceConfig | null>(null);
+  const [thresholds, setThresholds] = useState<AlertThresholdItem[]>([]);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    Promise.all([
+      automationApi.getRules(),
+      automationApi.getProfiles(),
+      automationApi.getMaintenanceConfig(),
+      automationApi.getAlertThresholds(),
+    ]).then(([r, p, m, t]) => {
+      setRules(r);
+      setProfiles(p);
+      setMaintenance(m);
+      setThresholds(t);
+      setLoaded(true);
+    });
+  }, []);
+
+  const activeRules = rules.filter((r) => r.enabled).length;
+  const activeProfile = profiles.find((p) => p.active);
+
   return (
     <SectionLanding
       groupId="automation"
       cardLayout="list"
       subtitle="Automate routine cleanups, profile switches, and proactive alerts."
-      stats={[
-        { label: 'ACTIVE RULES', value: '2', sublabel: 'of 3' },
-        { label: 'ACTIVE PROFILE', value: 'Work', deltaTone: 'good' },
-        { label: 'MAINTENANCE', value: 'Sun 20:00', sublabel: 'weekly' },
-        { label: 'ALERT GUARDS', value: '5', sublabel: 'enabled' },
-      ]}
+      stats={
+        loaded
+          ? [
+              { label: 'ACTIVE RULES', value: String(activeRules), sublabel: `of ${rules.length}` },
+              { label: 'ACTIVE PROFILE', value: activeProfile?.name ?? '—', deltaTone: 'good' },
+              { label: 'MAINTENANCE', value: maintenance?.scheduleShort ?? '—', sublabel: 'weekly' },
+              { label: 'ALERT GUARDS', value: String(thresholds.length), sublabel: 'enabled' },
+            ]
+          : [
+              { label: 'ACTIVE RULES', value: '—' },
+              { label: 'ACTIVE PROFILE', value: '—' },
+              { label: 'MAINTENANCE', value: '—' },
+              { label: 'ALERT GUARDS', value: '—' },
+            ]
+      }
     />
   );
 }
 
 export function ReportsLandingPage() {
+  const [log, setLog] = useState<ActionLogEntry[]>([]);
+  const [formats, setFormats] = useState<ExportFormatOption[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const vfsHistory = useVfsStore((s) => s.history);
+
+  useEffect(() => {
+    Promise.all([automationApi.getActionLog(), automationApi.getExportFormats()]).then(([l, f]) => {
+      setLog(l);
+      setFormats(f);
+      setLoaded(true);
+    });
+  }, []);
+
+  const totalActions = log.length + vfsHistory.length;
+  const reclaimedBytes =
+    log.filter((l) => l.status === 'Completed').reduce((a, l) => a + l.sizeBytes, 0) +
+    vfsHistory.filter((h) => !h.undone && !h.irreversible).reduce((a, h) => a + h.sizeBytes, 0);
+  const undoableCount =
+    log.filter((l) => l.undoable && l.status === 'Completed').length +
+    vfsHistory.filter((h) => h.undoable && !h.undone && !h.irreversible).length;
+
   return (
     <SectionLanding
       groupId="reports"
       cardLayout="list"
       subtitle="Audit every operation performed by DiskPilot and export formatted summaries."
-      stats={[
-        { label: 'LOGGED ACTIONS', value: '5', sublabel: 'last 7 days' },
-        { label: 'SPACE RECLAIMED', value: '3.5 GB', sublabel: 'this week' },
-        { label: 'UNDOABLE', value: '2', sublabel: 'batches' },
-        { label: 'FORMATS', value: '3', sublabel: 'PDF · CSV · HTML' },
-      ]}
+      stats={
+        loaded
+          ? [
+              { label: 'LOGGED ACTIONS', value: String(totalActions), sublabel: 'last 7 days' },
+              { label: 'SPACE RECLAIMED', value: formatBytes(reclaimedBytes), sublabel: 'completed' },
+              { label: 'UNDOABLE', value: String(undoableCount), sublabel: 'batches' },
+              { label: 'FORMATS', value: String(formats.length), sublabel: formats.map((f) => f.tag).join(' · ') },
+            ]
+          : [
+              { label: 'LOGGED ACTIONS', value: '—' },
+              { label: 'SPACE RECLAIMED', value: '—' },
+              { label: 'UNDOABLE', value: '—' },
+              { label: 'FORMATS', value: '—' },
+            ]
+      }
     />
   );
 }
@@ -69,33 +141,16 @@ function FlowStep({ label, value, mono }: { label: string; value: string; mono?:
 
 export function AutomationRulesPage() {
   const [rules, setRules] = useState<AutomationRule[]>([]);
+  const [templates, setTemplates] = useState<AutomationRuleTemplate[]>([]);
 
   useEffect(() => {
-    automationApi.getRules().then(setRules);
+    Promise.all([automationApi.getRules(), automationApi.getRuleTemplates()]).then(([r, t]) => {
+      setRules(r);
+      setTemplates(t);
+    });
   }, []);
 
-  const templates: Omit<AutomationRule, 'id' | 'enabled' | 'lastTriggered'>[] = [
-    {
-      name: 'Clean junk when free space under 10 GB',
-      trigger: 'disk.free_gb < 10',
-      condition: 'system.idle',
-      action: 'Run Safe Junk Cleanup',
-    },
-    {
-      name: 'Pause updaters on metered network',
-      trigger: 'network.metered == true',
-      condition: 'always',
-      action: 'Block background updaters',
-    },
-    {
-      name: 'Archive old installers monthly',
-      trigger: 'schedule.monthly',
-      condition: 'downloads.age_days > 30',
-      action: 'Move .exe/.msi to Archive',
-    },
-  ];
-
-  const addTemplate = (tpl: Omit<AutomationRule, 'id' | 'enabled' | 'lastTriggered'>) => {
+  const addTemplate = (tpl: AutomationRuleTemplate) => {
     setRules((prev) => [
       ...prev,
       { ...tpl, id: `rule-${Date.now()}`, enabled: true, lastTriggered: 'Never' },
@@ -172,12 +227,20 @@ export function AutomationRulesPage() {
 /* ───────────────────────── Maintenance ───────────────────────── */
 
 export function MaintenancePage() {
-  const steps = [
-    'Clear Windows temporary files & browser caches',
-    'Scan Downloads for duplicate archives',
-    'Re-check blocked auto-updater scheduled tasks',
-    'Capture SMART health & battery wear snapshot',
-  ];
+  const [config, setConfig] = useState<MaintenanceConfig | null>(null);
+
+  useEffect(() => {
+    automationApi.getMaintenanceConfig().then(setConfig);
+  }, []);
+
+  if (!config) {
+    return (
+      <div className="space-y-6">
+        <PageHeader kicker="AUTOMATION" title="Weekly maintenance" subtitle="A routine clean-up that runs on its own." />
+        <Card className="py-12 text-center text-xs text-[var(--text-tertiary)]">Loading maintenance schedule…</Card>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -185,7 +248,14 @@ export function MaintenancePage() {
         kicker="AUTOMATION"
         title="Weekly maintenance"
         subtitle="A routine clean-up that runs on its own."
-        actions={<Button variant="primary" onClick={() => toast.success('Maintenance routine finished', 'Freed 2.4 GB (simulated).')}>Run now</Button>}
+        actions={
+          <Button
+            variant="primary"
+            onClick={() => toast.success('Maintenance routine finished', `Freed ${config.estimatedReclaimGB} GB (simulated).`)}
+          >
+            Run now
+          </Button>
+        }
       />
 
       <Card className="flex flex-wrap items-center gap-4">
@@ -200,15 +270,15 @@ export function MaintenancePage() {
         </span>
         <div className="min-w-0">
           <div className="text-[12px] text-[var(--text-tertiary)] mb-1">Next run</div>
-          <div className={autoMetric}>Sunday, 20:00</div>
-          <div className="text-[13px] text-[var(--text-secondary)] mt-1.5">Starts when the PC is idle and plugged in.</div>
+          <div className={autoMetric}>{config.scheduleLabel}</div>
+          <div className="text-[13px] text-[var(--text-secondary)] mt-1.5">{config.conditionNote}</div>
         </div>
       </Card>
 
       <div className="space-y-3">
-        <div className="text-[14px] font-semibold">What it does ({steps.length} steps)</div>
+        <div className="text-[14px] font-semibold">What it does ({config.steps.length} steps)</div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {steps.map((step, i) => (
+          {config.steps.map((step, i) => (
             <Card key={step} className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-[var(--bg-surface-active)] text-[12px] tabular-nums text-[var(--text-secondary)]">
@@ -349,12 +419,11 @@ export function ProfilesPage() {
 /* ───────────────────────── Alert thresholds ───────────────────────── */
 
 export function AlertsConfigPage() {
-  const [rows, setRows] = useState([
-    { id: 'disk', label: 'Low free disk space (C:)', val: '20', unit: '%', max: 100, hint: 'Alert when free space falls below this' },
-    { id: 'cpu', label: 'Sustained CPU load', val: '85', unit: '%', max: 100, hint: 'Alert when CPU stays above this' },
-    { id: 'temp', label: 'SSD / CPU temperature', val: '75', unit: '°C', max: 100, hint: 'Alert when temperature goes above this' },
-    { id: 'data', label: 'Daily data usage cap', val: '3.0', unit: 'GB', max: 10, hint: 'Alert when daily data goes above this' },
-  ]);
+  const [rows, setRows] = useState<AlertThresholdItem[]>([]);
+
+  useEffect(() => {
+    automationApi.getAlertThresholds().then(setRows);
+  }, []);
 
   return (
     <div className="space-y-6">
@@ -386,7 +455,10 @@ export function AlertsConfigPage() {
                   className="w-24"
                 />
                 <span className="font-mono text-xs text-[var(--text-secondary)] w-6">{row.unit}</span>
-                <Select defaultValue="Toast">
+                <Select
+                  value={row.channel}
+                  onChange={(e) => setRows((p) => p.map((x) => (x.id === row.id ? { ...x, channel: e.target.value } : x)))}
+                >
                   <option>Toast</option>
                   <option>Windows notification</option>
                   <option>Silent log</option>
@@ -407,6 +479,8 @@ export function ActionLogPage() {
   const [opFilter, setOpFilter] = useState<'All' | 'Clean' | 'Move' | 'Block' | 'Delete' | 'VFS'>('All');
   const vfsHistory = useVfsStore((s) => s.history);
   const undoToEntry = useVfsStore((s) => s.undoToEntry);
+  const storeEntries = useActionLogStore((s) => s.entries);
+  const undoStoreEntry = useActionLogStore((s) => s.undoEntry);
 
   useEffect(() => {
     automationApi.getActionLog().then(setLog);
@@ -422,9 +496,20 @@ export function ActionLogPage() {
     undoable: boolean;
     irreversible?: boolean;
     isVfs?: boolean;
+    isStore?: boolean;
   };
 
   const merged: Row[] = [
+    ...storeEntries.map((l) => ({
+      id: l.id,
+      timestamp: l.timestamp,
+      operation: l.operation,
+      source: l.source,
+      sizeBytes: l.sizeBytes,
+      status: l.status,
+      undoable: l.undoable && l.status === 'Completed',
+      isStore: true,
+    })),
     ...vfsHistory.map((h) => ({
       id: h.id,
       timestamp: h.timestamp,
@@ -508,7 +593,9 @@ export function ActionLogPage() {
                   size="sm"
                   variant="secondary"
                   onClick={() => {
-                    if (r.isVfs) {
+                    if (r.isStore) {
+                      undoStoreEntry(r.id);
+                    } else if (r.isVfs) {
                       undoToEntry(r.id);
                     } else {
                       setLog((p) => p.map((x) => (x.id === r.id ? { ...x, status: 'Undone', undoable: false } : x)));
@@ -532,25 +619,28 @@ export function ActionLogPage() {
 /* ───────────────────────── Export ───────────────────────── */
 
 export function ExportPage() {
-  const formats = [
-    { fmt: 'PDF Report', tag: 'PDF', icon: <FileText size={20} />, desc: 'A formatted summary of hardware, health, and cleanup opportunities. Best for sharing.' },
-    { fmt: 'CSV Data', tag: 'CSV', icon: <FileSpreadsheet size={20} />, desc: 'Raw rows for spreadsheets or checking many PCs at once.' },
-    { fmt: 'HTML Snapshot', tag: 'HTML', icon: <Globe size={20} />, desc: 'A single file you can open offline, with charts included.' },
-  ];
+  const [formats, setFormats] = useState<ExportFormatOption[]>([]);
+
+  useEffect(() => {
+    automationApi.getExportFormats().then(setFormats);
+  }, []);
+
+  const iconFor = (tag: string) =>
+    tag === 'PDF' ? <FileText size={20} /> : tag === 'CSV' ? <FileSpreadsheet size={20} /> : <Globe size={20} />;
 
   return (
     <div className="space-y-6">
       <PageHeader kicker="REPORTS" title="Export" subtitle="Save your system report as a file. Pick the format that suits you." />
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {formats.map((f) => (
-          <Card key={f.fmt} className="flex flex-col justify-between gap-5 transition-colors duration-200 hover:border-[var(--border-strong)]">
+          <Card key={f.id} className="flex flex-col justify-between gap-5 transition-colors duration-200 hover:border-[var(--border-strong)]">
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <span
                   className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)]"
                   style={{ background: 'color-mix(in srgb, var(--accent-primary) 14%, transparent)', color: 'var(--accent-primary)' }}
                 >
-                  {f.icon}
+                  {iconFor(f.tag)}
                 </span>
                 <span className="text-[11px] font-mono text-[var(--text-tertiary)]">.{f.tag.toLowerCase()}</span>
               </div>

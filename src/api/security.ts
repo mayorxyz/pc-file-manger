@@ -1,4 +1,4 @@
-import { mockPermissions, mockUsbDevices, mockVaults } from '../mock/domains';
+import { mockPermissions, mockSecurityConfig, mockUsbDevices, mockVaults } from '../mock/security';
 import { mockStartupEntries } from '../mock/perf';
 import { mockDelay } from './_delay';
 
@@ -7,4 +7,5 @@ export const securityApi = {
   getPermissions: () => mockDelay(mockPermissions),
   getUsbDevices: () => mockDelay(mockUsbDevices),
   getVaults: () => mockDelay(mockVaults),
+  getConfig: () => mockDelay(mockSecurityConfig),
 };

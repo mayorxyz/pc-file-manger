@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PageHeader } from '../../components/layout/PageHeader';
 import {
   Button,
@@ -24,10 +24,23 @@ import { ShredModal } from '../../components/explorer/ShredDialog';
 import { HexViewer, PropertiesModal } from '../../components/explorer/PropertiesAndPreview';
 import { ConflictCompareModal } from '../../components/explorer/ExtraDialogs';
 import { TerminalPane } from '../../components/explorer/TerminalPane';
-import { useVfsStore } from '../../mock/files/vfs';
+import { useVfsStore } from '../../store/vfs';
+import { filesApi } from '../../api/files';
+import { storageApi } from '../../api/storage';
+import { formatBytes } from '../../lib/format';
 import { toast } from '../../store/toasts';
+import type { DriveInfo, ExplorerMetadata } from '../../types';
 
 export function KitPage() {
+  const [meta, setMeta] = useState<ExplorerMetadata | null>(null);
+  const [drive, setDrive] = useState<DriveInfo | null>(null);
+  const [cleanupOv, setCleanupOv] = useState<{ freeDeltaWeekGB: number } | null>(null);
+
+  useEffect(() => {
+    filesApi.getExplorerMetadata().then(setMeta);
+    storageApi.getDrive('c').then(setDrive);
+    storageApi.getCleanupOverview().then(setCleanupOv);
+  }, []);
   const [toggle, setToggle] = useState(true);
   const [checked, setChecked] = useState(true);
   const [seg, setSeg] = useState<'tree' | 'map' | 'list'>('tree');
@@ -101,7 +114,7 @@ export function KitPage() {
             <option value="7d">Last 7 days</option>
             <option value="30d">Last 30 days</option>
           </Select>
-          <Input placeholder="C:\\Users\\alex" mono className="w-56" />
+          <Input placeholder={meta?.defaultUserRoot ?? 'Path…'} mono className="w-56" />
         </div>
         <Tabs
           activeId={tab}
@@ -115,7 +128,14 @@ export function KitPage() {
       </Card>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <StatTile label="FREE SPACE" value="41 GB" sublabel="of 237 GB" delta="-6.2 GB" deltaTone="bad" deltaCaption="vs last week" />
+        <StatTile
+          label="FREE SPACE"
+          value={drive ? formatBytes(drive.freeBytes) : '—'}
+          sublabel={drive ? `of ${formatBytes(drive.totalBytes)}` : undefined}
+          delta={cleanupOv ? `${cleanupOv.freeDeltaWeekGB} GB` : undefined}
+          deltaTone="bad"
+          deltaCaption="vs last week"
+        />
         <Card className="flex items-center justify-center">
           <GaugeArc value={42} label="CPU" size={180} />
         </Card>
@@ -173,7 +193,7 @@ export function KitPage() {
         </div>
         {termOpen && (
           <div className="border border-[var(--border-hairline)] rounded-[var(--radius-control)] overflow-hidden">
-            <TerminalPane open={termOpen} onClose={() => setTermOpen(false)} explorerPath="C:\\Users\\Mayor\\Documents" onNavigateExplorer={() => {}} />
+            <TerminalPane open={termOpen} onClose={() => setTermOpen(false)} explorerPath={meta?.defaultDocsPath ?? ''} onNavigateExplorer={() => {}} />
           </div>
         )}
       </Card>
@@ -188,15 +208,15 @@ export function KitPage() {
       <ConfirmModal
         open={confirmOpen}
         onClose={() => setConfirmOpen(false)}
-        onConfirm={() => toast.success('Confirmed deletion', 'Freed 8.2 GB (simulated).')}
+        onConfirm={() => toast.success('Confirmed deletion', 'Cleared selected items (simulated).')}
         title="Clean selected junk?"
         body="These items are safe temporary caches and will be cleared."
-        summary="12,431 files · 8.2 GB"
-        confirmLabel="Clean 8.2 GB"
+        summary="12,431 files · sample"
+        confirmLabel="Clean junk"
         destructive
         deleteHint="recycle"
       />
-      <CompressModal open={compressOpen} onClose={() => setCompressOpen(false)} items={sampleItems} defaultDir="C:\\Users\\Mayor\\Downloads" />
+      <CompressModal open={compressOpen} onClose={() => setCompressOpen(false)} items={sampleItems} defaultDir={meta?.defaultTabs[1]?.path ?? ''} />
       <BatchRenameModal open={renameOpen} onClose={() => setRenameOpen(false)} items={sampleItems} />
       <CompareModal open={compareOpen} onClose={() => setCompareOpen(false)} />
       <ShredModal open={shredOpen} onClose={() => setShredOpen(false)} items={sampleItems.slice(0, 2)} />

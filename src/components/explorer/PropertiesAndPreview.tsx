@@ -14,11 +14,12 @@ import {
 } from 'lucide-react';
 import { Button, Checkbox, ConfirmModal, Input, Modal, Pill, ProgressBar, Tabs } from '../ui';
 import { KeyValueList, UsageBar } from '../data';
-import { useVfsStore } from '../../mock/files/vfs';
+import { useVfsStore } from '../../store/vfs';
 import { useUiStore } from '../../store/ui';
 import { filesApi } from '../../api/files';
 import { formatBytes } from '../../lib/format';
 import { toast } from '../../store/toasts';
+import type { ExplorerMetadata } from '../../types';
 import type { VfsNode } from '../../types/vfs';
 
 /* ---------- Lightweight Hex Viewer (4 KB mock) ---------- */
@@ -71,6 +72,11 @@ export function PropertiesModal({
   const [hashes, setHashes] = useState<Record<string, string>>({});
   const [computing, setComputing] = useState<string | null>(null);
   const [compareHash, setCompareHash] = useState('');
+  const [meta, setMeta] = useState<ExplorerMetadata | null>(null);
+
+  useEffect(() => {
+    filesApi.getExplorerMetadata().then(setMeta);
+  }, []);
 
   const item = items[0];
 
@@ -185,7 +191,7 @@ export function PropertiesModal({
             { key: 'Filename', value: item.name, mono: true },
             { key: 'Extension', value: item.ext || 'None', mono: true },
             { key: 'Dimensions / Duration', value: ['png', 'jpg', 'jpeg'].includes(item.ext) ? '3840 × 2160 px · sRGB' : ['mp4', 'mkv'].includes(item.ext) ? '00:04:18 · 60 fps · H.264' : '—', mono: true },
-            { key: 'EXIF / Author', value: 'Mayor Workstation · DiskPilot' },
+            { key: 'EXIF / Author', value: meta?.exifAuthor ?? '—' },
             { key: 'Encryption', value: item.encrypted ? 'AES-256' : 'None' },
           ]} />
         )}
@@ -193,7 +199,7 @@ export function PropertiesModal({
         {tab === 'security' && (
           <div className="space-y-4">
             <KeyValueList items={[
-              { key: 'Owner', value: 'DESKTOP-ALEX-X1\\Mayor', mono: true },
+              { key: 'Owner', value: meta?.fileOwner ?? '—', mono: true },
               { key: 'SYSTEM', value: 'Full control' },
               { key: 'Administrators', value: 'Full control' },
               { key: 'Users', value: 'Read & execute' },
@@ -249,11 +255,11 @@ export function PropertiesModal({
 
         {tab === 'versions' && (
           <div className="divide-y divide-[var(--border-hairline)]">
-            {[
-              { id: 'v3', time: '2026-12-18 17:40', size: item.size },
-              { id: 'v2', time: '2026-12-15 11:20', size: Math.round(item.size * 0.94) },
-              { id: 'v1', time: '2026-12-08 09:05', size: Math.round(item.size * 0.87) },
-            ].map((v) => (
+            {(meta?.previousVersionTemplates ?? []).map((v) => ({
+              id: v.id,
+              time: v.time,
+              size: Math.round(item.size * v.sizeFactor),
+            })).map((v) => (
               <div key={v.id} className="py-3 flex items-center justify-between">
                 <div>
                   <div className="font-mono text-xs font-medium">{v.time}</div>

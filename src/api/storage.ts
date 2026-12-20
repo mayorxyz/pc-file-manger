@@ -1,7 +1,9 @@
 import {
   getMock5000Files,
+  mockCleanupOverview,
   mockDevCaches,
   mockDrives,
+  mockDriveWipeConfigs,
   mockDuplicateGroups,
   mockFolderTree,
   mockJunkCategories,
@@ -9,6 +11,8 @@ import {
   mockRecycleItems,
   mockStorage30Days,
   mockStorageBreakdown,
+  mockStorageForecast,
+  mockStorageForecastMeta,
 } from '../mock/storage';
 import { mockDelay } from './_delay';
 
@@ -26,4 +30,7 @@ export const storageApi = {
   getDevCaches: () => mockDelay(mockDevCaches),
   getRecycleItems: () => mockDelay(mockRecycleItems),
   getStorageBreakdown: () => mockDelay(mockStorageBreakdown),
+  getForecast: () => mockDelay({ points: mockStorageForecast, meta: mockStorageForecastMeta }),
+  getDriveWipeConfigs: () => mockDelay(mockDriveWipeConfigs),
+  getCleanupOverview: () => mockDelay(mockCleanupOverview),
 };

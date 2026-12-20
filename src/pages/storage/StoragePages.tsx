@@ -7,7 +7,7 @@ import { SectionLanding } from '../_shared/SectionLanding';
 import { Button, Card, Checkbox, ConfirmModal, GlassRange, Input, Pill, ProgressBar, SegmentedControl, Select } from '../../components/ui';
 import { DataTable, KeyValueList, NavCard, StatTile, TreeTable, Treemap, TrendLineChart, UsageBar } from '../../components/data';
 import { storageApi } from '../../api/storage';
-import { formatBytes, formatNumber, GB } from '../../lib/format';
+import { formatBytes, formatNumber } from '../../lib/format';
 import { toast } from '../../store/toasts';
 import type {
   AnalyzedFileRow,
@@ -18,16 +18,30 @@ import type {
   JunkCategory,
   RecycleItem,
   StorageCategoryBreakdown,
+  StorageForecastMeta,
+  StorageForecastPoint,
 } from '../../types';
 
 export function StorageLandingPage() {
   const [categories, setCategories] = useState<StorageCategoryBreakdown[]>([]);
+  const [drives, setDrives] = useState<DriveInfo[]>([]);
+  const [cleanupOv, setCleanupOv] = useState<{
+    reclaimableBytes: number;
+    freeDeltaWeekGB: number;
+    dailyGrowthShortGB: number;
+  } | null>(null);
+  const [forecastMeta, setForecastMeta] = useState<StorageForecastMeta | null>(null);
 
   useEffect(() => {
     storageApi.getStorageBreakdown().then(setCategories);
+    storageApi.getDrives().then(setDrives);
+    storageApi.getCleanupOverview().then(setCleanupOv);
+    storageApi.getForecast().then((f) => setForecastMeta(f.meta));
   }, []);
 
   const totalUsed = categories.reduce((sum, c) => sum + c.bytes, 0);
+  const primaryDrive = drives.find((d) => d.id === 'c') ?? drives[0];
+  const totalCapacity = drives.reduce((sum, d) => sum + d.totalBytes, 0);
 
   return (
     <SectionLanding
@@ -35,7 +49,7 @@ export function StorageLandingPage() {
       subtitle="Inspect drives, visualize folder weight, clean safe junk, and forecast free space."
       cardLayout="list"
       hero={
-        categories.length > 0 ? (
+        categories.length > 0 && primaryDrive ? (
           <Link
             to="/storage/breakdown"
             className="group block bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[var(--radius-card)] p-5 transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface-subtle)]"
@@ -53,7 +67,9 @@ export function StorageLandingPage() {
               <span className="text-[clamp(20px,2.1vw,24px)] leading-none font-medium tracking-[-0.03em] tabular-nums text-[var(--text-primary)]">
                 {formatBytes(totalUsed)}
               </span>
-              <span className="text-xs text-[var(--text-secondary)]">used on C: of {formatBytes(237 * GB, 0)}</span>
+              <span className="text-xs text-[var(--text-secondary)]">
+                used on {primaryDrive.letter} of {formatBytes(primaryDrive.totalBytes, 0)}
+              </span>
             </div>
             <div className="mt-4">
               <UsageBar
@@ -76,10 +92,10 @@ export function StorageLandingPage() {
         ) : undefined
       }
       stats={[
-        { label: 'TOTAL CAPACITY', value: '1.3 TB', sublabel: '3 drives' },
-        { label: 'FREE ON C:', value: '41 GB', delta: '-6.2 GB', deltaTone: 'bad', deltaCaption: 'vs last week' },
-        { label: 'RECLAIMABLE', value: '18.4 GB', delta: 'Safe', deltaTone: 'good', deltaCaption: 'junk + caches' },
-        { label: 'FORECAST', value: '~7 wks', sublabel: 'until C: full', delta: '+0.8 GB/d', deltaTone: 'neutral' },
+        { label: 'TOTAL CAPACITY', value: totalCapacity > 0 ? formatBytes(totalCapacity, 1) : '—', sublabel: drives.length > 0 ? `${drives.length} drives` : undefined },
+        { label: primaryDrive ? `FREE ON ${primaryDrive.letter}` : 'FREE SPACE', value: primaryDrive ? formatBytes(primaryDrive.freeBytes, 0) : '—', delta: cleanupOv ? `${cleanupOv.freeDeltaWeekGB} GB` : undefined, deltaTone: 'bad', deltaCaption: 'vs last week' },
+        { label: 'RECLAIMABLE', value: cleanupOv ? formatBytes(cleanupOv.reclaimableBytes, 1) : '—', delta: 'Safe', deltaTone: 'good', deltaCaption: 'junk + caches' },
+        { label: 'FORECAST', value: forecastMeta ? `~${forecastMeta.weeksRemaining} wks` : '—', sublabel: primaryDrive ? `until ${primaryDrive.letter} full` : undefined, delta: cleanupOv ? `+${cleanupOv.dailyGrowthShortGB} GB/d` : undefined, deltaTone: 'neutral' },
       ]}
     />
   );
@@ -90,35 +106,38 @@ export function StorageBreakdownPage() {
   const [categories, setCategories] = useState<StorageCategoryBreakdown[]>([]);
   const [topFolders, setTopFolders] = useState<FolderSummary[]>([]);
   const [drive, setDrive] = useState<DriveInfo | null>(null);
+  const [oldUnusedBytes, setOldUnusedBytes] = useState(0);
 
   useEffect(() => {
     storageApi.getStorageBreakdown().then(setCategories);
     storageApi.getLargestFolders().then(setTopFolders);
     storageApi.getDrive('c').then(setDrive);
+    storageApi.getCleanupOverview().then((ov) => setOldUnusedBytes(ov.oldUnusedBytes));
   }, []);
 
   const totalUsed = categories.reduce((sum, c) => sum + c.bytes, 0);
   const totalItems = categories.reduce((sum, c) => sum + c.itemCount, 0);
-  const totalBytes = drive?.totalBytes ?? 237 * GB;
+  const totalBytes = drive?.totalBytes ?? 0;
   const freeBytes = Math.max(0, totalBytes - totalUsed);
   const usedPercent = totalBytes > 0 ? (totalUsed / totalBytes) * 100 : 0;
   const freePercent = Math.max(0, 100 - usedPercent);
   const reclaimable = categories.filter((c) => c.reclaimable).reduce((sum, c) => sum + c.bytes, 0);
-  const tempBytes = categories.find((c) => c.id === 'temp')?.bytes ?? 9.9 * GB;
-  const recycleBytes = categories.find((c) => c.id === 'recycle')?.bytes ?? 7.8 * GB;
+  const tempBytes = categories.find((c) => c.id === 'temp')?.bytes ?? 0;
+  const recycleBytes = categories.find((c) => c.id === 'recycle')?.bytes ?? 0;
+  const letter = drive?.letter ?? '—';
 
   const cleanupLinks = [
     { title: 'Temporary files', description: 'Windows temp, update cache, browser cache', bytes: tempBytes, to: '/storage/cleanup/junk', Icon: Trash2 },
     { title: 'Recycle Bin', description: 'Recoverable deleted files', bytes: recycleBytes, to: '/storage/cleanup/recycle', Icon: RotateCcw },
-    { title: 'Old & unused', description: 'Files untouched for over 180 days', bytes: 8.1 * GB, to: '/storage/cleanup/old', Icon: FileArchive },
+    { title: 'Old & unused', description: 'Files untouched for over 180 days', bytes: oldUnusedBytes, to: '/storage/cleanup/old', Icon: FileArchive },
   ];
 
   return (
     <div className="space-y-6">
       <PageHeader
-        kicker="STORAGE · C:"
+        kicker={drive ? `STORAGE · ${letter}` : 'STORAGE'}
         title="Storage breakdown"
-        subtitle="What's occupying space on C: — by file type, apps, temporary files, and Recycle Bin."
+        subtitle={drive ? `What's occupying space on ${letter} — by file type, apps, temporary files, and Recycle Bin.` : 'Storage usage breakdown by category.'}
         actions={
           <>
             <Button variant="secondary" size="sm" iconLeft={<Trash2 size={13} />} onClick={() => navigate('/storage/cleanup/junk')}>
@@ -130,13 +149,13 @@ export function StorageBreakdownPage() {
           </>
         }
       />
-      <PageStateBoundary>
+      <PageStateBoundary loading={!drive || categories.length === 0}>
         <div className="space-y-6">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <StatTile
-              label="USED ON C:"
+              label={drive ? `USED ON ${letter}` : 'USED'}
               value={formatBytes(totalUsed)}
-              sublabel={`of ${formatBytes(totalBytes, 0)}`}
+              sublabel={totalBytes > 0 ? `of ${formatBytes(totalBytes, 0)}` : undefined}
               delta={`${usedPercent.toFixed(0)}% full`}
               deltaTone="bad"
               deltaCaption="low space"
@@ -386,18 +405,22 @@ export function DriveDetailPage() {
 
   useEffect(() => {
     if (!scanning) return;
+    const totalFiles = drive?.scanHistory[0]?.files ?? 0;
     const t = window.setInterval(() => {
       setScanProgress((p) => {
         if (p >= 100) {
           setScanning(false);
-          toast.success(`Scan finished on ${drive?.letter ?? 'C:'}`, '412,840 files indexed.');
+          toast.success(
+            `Scan finished on ${drive?.letter ?? 'drive'}`,
+            `${formatNumber(totalFiles)} files indexed.`,
+          );
           return 0;
         }
         return p + 12;
       });
     }, 240);
     return () => window.clearInterval(t);
-  }, [scanning, drive?.letter]);
+  }, [scanning, drive]);
 
   if (!drive) return null;
 
@@ -425,8 +448,10 @@ export function DriveDetailPage() {
               </div>
               <ProgressBar value={scanProgress} segmented />
               <div className="flex items-center justify-between font-mono text-[11px] text-[var(--text-secondary)]">
-                <span className="truncate">{drive.letter}\Users\alex\AppData\Local\Packages\...</span>
-                <span className="tabular-nums shrink-0 ml-4">{Math.round(scanProgress * 4128).toLocaleString()} files</span>
+                <span className="truncate">{drive.topFolders[0]?.path ?? `${drive.letter}\\`}</span>
+                <span className="tabular-nums shrink-0 ml-4">
+                  {Math.round(((drive.scanHistory[0]?.files ?? 0) * scanProgress) / 100).toLocaleString()} files
+                </span>
               </div>
             </Card>
           )}
@@ -525,7 +550,7 @@ export function AnalyzerPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        kicker="STORAGE · 5,000 INDEXED FILES"
+        kicker={files.length > 0 ? `STORAGE · ${formatNumber(files.length)} INDEXED FILES` : 'STORAGE'}
         title="Analyzer"
         subtitle="Explore space consumption via folder tree, squarified treemap, or virtualized top files."
         actions={
@@ -540,11 +565,11 @@ export function AnalyzerPage() {
           />
         }
       />
-      <PageStateBoundary>
+      <PageStateBoundary loading={!tree}>
         <div className="space-y-4">
           <Card padding="sm" className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2 flex-1 min-w-[260px]">
-              <Input defaultValue="C:\\" mono className="flex-1 max-w-sm" />
+              <Input key={tree?.path ?? 'root'} defaultValue={tree?.path ?? ''} mono className="flex-1 max-w-sm" />
               <Button variant="secondary" size="sm" onClick={() => toast.show('Folder picker (simulated)')}>
                 Browse
               </Button>
@@ -719,6 +744,29 @@ export function AnalyzerPage() {
 
 export function CleanupLandingPage() {
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [ov, setOv] = useState<{
+    reclaimableBytes: number;
+    candidateFiles: number;
+    safeQuickCleanBytes: number;
+    safeQuickCleanFiles: number;
+    oldUnusedBytes: number;
+    largeFilesCount: number;
+    segments: { label: string; value: number; color: string }[];
+  } | null>(null);
+  const [junkBytes, setJunkBytes] = useState(0);
+  const [dupBytes, setDupBytes] = useState(0);
+  const [devBytes, setDevBytes] = useState(0);
+  const [recycleBytes, setRecycleBytes] = useState(0);
+
+  useEffect(() => {
+    storageApi.getCleanupOverview().then(setOv);
+    storageApi.getJunkCategories().then((c) => setJunkBytes(c.reduce((s, x) => s + x.sizeBytes, 0)));
+    storageApi.getDuplicateGroups().then((g) => setDupBytes(g.reduce((s, x) => s + x.wastedBytes, 0)));
+    storageApi.getDevCaches().then((d) => setDevBytes(d.reduce((s, x) => s + x.sizeBytes, 0)));
+    storageApi.getRecycleItems().then((r) => setRecycleBytes(r.reduce((s, x) => s + x.sizeBytes, 0)));
+  }, []);
+
+  const safeLabel = ov ? formatBytes(ov.safeQuickCleanBytes, 1) : '—';
 
   return (
     <div className="space-y-6">
@@ -727,51 +775,52 @@ export function CleanupLandingPage() {
         title="Cleanup"
         subtitle="Safe reclaimable space across junk, duplicates, old media, and developer caches."
         actions={
-          <Button variant="primary" iconLeft={<Trash2 size={14} />} onClick={() => setConfirmOpen(true)}>
-            Clean selected (9.3 GB)
+          <Button variant="primary" disabled={!ov} iconLeft={<Trash2 size={14} />} onClick={() => setConfirmOpen(true)}>
+            Clean selected ({safeLabel})
           </Button>
         }
       />
-      <PageStateBoundary>
+      <PageStateBoundary loading={!ov}>
         <div className="space-y-6">
           <Card className="space-y-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div>
                 <div className="font-mono-label">RECLAIMABLE SPACE</div>
-                <div className="text-[36px] font-medium tracking-[-0.03em] tabular-nums">18.4 GB</div>
+                <div className="text-[36px] font-medium tracking-[-0.03em] tabular-nums">
+                  {ov ? formatBytes(ov.reclaimableBytes, 1) : '—'}
+                </div>
               </div>
-              <span className="font-mono text-xs text-[var(--text-secondary)]">41,842 candidate files</span>
+              <span className="font-mono text-xs text-[var(--text-secondary)]">
+                {ov ? `${formatNumber(ov.candidateFiles)} candidate files` : ''}
+              </span>
             </div>
-            <UsageBar
-              total={18.4 * GB}
-              formatValue={(v) => formatBytes(v, 1)}
-              segments={[
-                { label: 'Junk', value: 9.9 * GB, color: 'var(--series-1)' },
-                { label: 'Dev caches', value: 4.8 * GB, color: 'var(--series-2)' },
-                { label: 'Duplicates', value: 2.0 * GB, color: 'var(--series-3)' },
-                { label: 'Recycle Bin', value: 1.7 * GB, color: 'var(--series-4)' },
-              ]}
-            />
+            {ov && (
+              <UsageBar
+                total={ov.reclaimableBytes}
+                formatValue={(v) => formatBytes(v, 1)}
+                segments={ov.segments}
+              />
+            )}
           </Card>
 
           <div className="flex flex-col gap-3">
-            <NavCard icon={<Trash2 size={18} />} title="Junk categories" description="Windows temp, update cache, browsers, thumbnails" summary="9.9 GB" to="/storage/cleanup/junk" />
-            <NavCard icon={<Copy size={18} />} title="Duplicates" description="Exact SHA-256 matches across drives" summary="2.0 GB" to="/storage/cleanup/duplicates" />
-            <NavCard icon={<FileArchive size={18} />} title="Large files" description="Files exceeding 500 MB sorted by size" summary="14 files" to="/storage/cleanup/large" />
-            <NavCard icon={<RotateCcw size={18} />} title="Old & unused" description="Items untouched for over 180 days" summary="8.1 GB" to="/storage/cleanup/old" />
-            <NavCard icon={<Code2 size={18} />} title="Developer caches" description="node_modules, target, .venv, Docker buildkit" summary="11.6 GB" to="/storage/cleanup/dev" />
-            <NavCard icon={<Trash2 size={18} />} title="Recycle Bin" description="Review recoverable deleted files" summary="7.8 GB" to="/storage/cleanup/recycle" />
+            <NavCard icon={<Trash2 size={18} />} title="Junk categories" description="Windows temp, update cache, browsers, thumbnails" summary={formatBytes(junkBytes, 1)} to="/storage/cleanup/junk" />
+            <NavCard icon={<Copy size={18} />} title="Duplicates" description="Exact SHA-256 matches across drives" summary={formatBytes(dupBytes, 1)} to="/storage/cleanup/duplicates" />
+            <NavCard icon={<FileArchive size={18} />} title="Large files" description="Files exceeding 500 MB sorted by size" summary={ov ? `${ov.largeFilesCount} files` : '—'} to="/storage/cleanup/large" />
+            <NavCard icon={<RotateCcw size={18} />} title="Old & unused" description="Items untouched for over 180 days" summary={ov ? formatBytes(ov.oldUnusedBytes, 1) : '—'} to="/storage/cleanup/old" />
+            <NavCard icon={<Code2 size={18} />} title="Developer caches" description="node_modules, target, .venv, Docker buildkit" summary={formatBytes(devBytes, 1)} to="/storage/cleanup/dev" />
+            <NavCard icon={<Trash2 size={18} />} title="Recycle Bin" description="Review recoverable deleted files" summary={formatBytes(recycleBytes, 1)} to="/storage/cleanup/recycle" />
           </div>
         </div>
       </PageStateBoundary>
       <ConfirmModal
         open={confirmOpen}
         onClose={() => setConfirmOpen(false)}
-        onConfirm={() => toast.success('Freed 9.3 GB', 'Safe junk categories cleaned (simulated).')}
+        onConfirm={() => toast.success(`Freed ${safeLabel}`, 'Safe junk categories cleaned (simulated).')}
         title="Clean selected categories?"
         body="Only categories marked Safe are included in this quick cleanup."
-        summary="25,364 files · 9.3 GB"
-        confirmLabel="Clean 9.3 GB"
+        summary={ov ? `${formatNumber(ov.safeQuickCleanFiles)} files · ${safeLabel}` : safeLabel}
+        confirmLabel={`Clean ${safeLabel}`}
         deleteHint="recycle"
       />
     </div>
@@ -1137,38 +1186,57 @@ export function RecycleBinPage() {
 
 export function ForecastPage() {
   const [folders, setFolders] = useState<FolderSummary[]>([]);
+  const [forecast, setForecast] = useState<{ points: StorageForecastPoint[]; meta: StorageForecastMeta } | null>(null);
+  const [drive, setDrive] = useState<DriveInfo | null>(null);
 
   useEffect(() => {
     storageApi.getLargestFolders().then(setFolders);
+    storageApi.getForecast().then((res) => {
+      setForecast(res);
+      storageApi.getDrive(res.meta.driveId).then(setDrive);
+    });
   }, []);
 
-  const chartData = [
-    { label: 'Nov 1', actual: 162 },
-    { label: 'Nov 15', actual: 171 },
-    { label: 'Dec 1', actual: 184 },
-    { label: 'Dec 18', actual: 196, projected: 196 },
-    { label: 'Jan 1', projected: 208 },
-    { label: 'Jan 15', projected: 221 },
-    { label: 'Feb 5', projected: 237 },
-  ];
+  const limitGB = drive ? Math.round(drive.totalBytes / 1000 / 1000 / 1000) : 0;
+  const freePct = drive && drive.totalBytes > 0 ? Math.round((drive.freeBytes / drive.totalBytes) * 100) : 0;
 
   return (
     <div className="space-y-6">
       <PageHeader kicker="STORAGE" title="Growth & forecast" subtitle="Projected capacity trajectory based on the past 30 days of writes." />
-      <PageStateBoundary>
+      <PageStateBoundary loading={!forecast || !drive}>
         <div className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <StatTile label="PROJECTED FULL" value="~7 wks" sublabel="Feb 5, 2027" delta="+0.82 GB/d" deltaTone="bad" deltaCaption="recent rate" />
-            <StatTile label="FREE NOW" value="41 GB" sublabel="17% free" />
-            <StatTile label="IF CLEANED" value="+4 wks" sublabel="runway gained" delta="+18.4 GB" deltaTone="good" deltaCaption="reclaimable" />
+            <StatTile
+              label="PROJECTED FULL"
+              value={forecast ? `~${forecast.meta.weeksRemaining} wks` : '—'}
+              sublabel={forecast?.meta.projectedFullDate}
+              delta={forecast ? `+${forecast.meta.dailyGrowthGB} GB/d` : undefined}
+              deltaTone="bad"
+              deltaCaption="recent rate"
+            />
+            <StatTile
+              label="FREE NOW"
+              value={drive ? formatBytes(drive.freeBytes, 0) : '—'}
+              sublabel={drive ? `${freePct}% free` : undefined}
+            />
+            <StatTile
+              label="IF CLEANED"
+              value={forecast ? `+${forecast.meta.scenarioExtraWeeks} wks` : '—'}
+              sublabel="runway gained"
+              delta={forecast ? `+${forecast.meta.reclaimableTargetGB} GB` : undefined}
+              deltaTone="good"
+              deltaCaption="reclaimable"
+            />
           </div>
-          <Card className="space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="font-mono-label">USED SPACE & PROJECTION (C:)</span>
-              <span className="font-mono-label">Full in about 7 weeks</span>
-            </div>
-            <TrendLineChart data={chartData} limitValue={237} limitLabel="237 GB limit" unit="GB" height={220} />
-          </Card>
+          {forecast && (
+            <Card className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="font-mono-label">USED SPACE & PROJECTION ({drive?.letter ?? '—'})</span>
+                <span className="font-mono-label">Full in about {forecast.meta.weeksRemaining} weeks</span>
+              </div>
+              <TrendLineChart data={forecast.points} limitValue={limitGB} limitLabel={`${limitGB} GB limit`} unit="GB" height={220} />
+            </Card>
+          )}
           <div className="space-y-3">
             <div className="font-mono-label">FASTEST-GROWING FOLDERS</div>
             <DataTable

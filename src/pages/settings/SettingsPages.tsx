@@ -8,7 +8,7 @@ import { useSettingsStore } from '../../store/settings';
 import { useUiStore } from '../../store/ui';
 import { settingsApi } from '../../api/settings';
 import { toast } from '../../store/toasts';
-import type { AccentTone, DensityMode, FontSizeMode, ThemeMode } from '../../types';
+import type { AccentTone, DensityMode, FontSizeMode, SettingsAboutInfo, ThemeMode } from '../../types';
 
 export function SettingsLandingPage() {
   return (
@@ -443,22 +443,32 @@ export function SettingsElevationPage() {
 /* ───────────────────────── About ───────────────────────── */
 
 export function SettingsAboutPage() {
+  const [info, setInfo] = useState<SettingsAboutInfo | null>(null);
+
+  useEffect(() => {
+    settingsApi.getAboutInfo().then(setInfo);
+  }, []);
+
   return (
     <div className="space-y-6">
       <PageHeader kicker="SETTINGS" title="About DiskPilot" subtitle="A front-end preview, ready to connect to a Tauri 2 desktop app." />
 
       <Card className="space-y-4">
-        <div>
-          <div className="text-[18px] font-semibold tracking-[-0.02em]">DiskPilot Desktop Utility</div>
-          <p className="text-[13px] text-[var(--text-secondary)] max-w-xl mt-2">
-            One calm place for file management, safe disk cleanup, live performance monitoring, per-app update and network control, and hardware checks.
-          </p>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <SetStat label="Build" value="Preview" hint="front-end only" />
-          <SetStat label="Desktop target" value="Tauri 2" hint="planned" />
-          <SetStat label="Data" value="Mock" hint="src/mock/ via src/api/" />
-        </div>
+        {info ? (
+          <>
+            <div>
+              <div className="text-[18px] font-semibold tracking-[-0.02em]">{info.productName}</div>
+              <p className="text-[13px] text-[var(--text-secondary)] max-w-xl mt-2">{info.description}</p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <SetStat label="Build" value={info.buildChannel} hint={info.buildNote} />
+              <SetStat label="Desktop target" value={info.desktopTarget} hint={info.desktopTargetNote} />
+              <SetStat label="Data" value={info.dataSource} hint={info.dataSourceNote} />
+            </div>
+          </>
+        ) : (
+          <div className="py-8 text-center text-xs text-[var(--text-tertiary)]">Loading app info…</div>
+        )}
         <Button variant="secondary" size="sm" onClick={() => toast.success('Diagnostics bundle exported (simulated)')}>
           Export diagnostics
         </Button>

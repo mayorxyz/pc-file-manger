@@ -10,7 +10,7 @@ import {
   SegmentedControl,
   Select,
 } from '../ui';
-import { useVfsStore } from '../../mock/files/vfs';
+import { useVfsStore } from '../../store/vfs';
 import { formatBytes } from '../../lib/format';
 import { toast } from '../../store/toasts';
 import type { RenamePreset, VfsNode } from '../../types/vfs';

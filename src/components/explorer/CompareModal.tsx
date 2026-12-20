@@ -18,9 +18,11 @@ import {
   Select,
   Tabs,
 } from '../ui';
-import { useVfsStore } from '../../mock/files/vfs';
+import { useVfsStore } from '../../store/vfs';
+import { filesApi } from '../../api/files';
 import { formatBytes } from '../../lib/format';
 import { toast } from '../../store/toasts';
+import type { ComparePairPreset } from '../../types';
 import type { VfsNode } from '../../types/vfs';
 
 type CompareStatus = 'Identical' | 'Different' | 'Only left' | 'Only right' | 'Newer left' | 'Newer right';
@@ -32,19 +34,6 @@ interface CompareRow {
   right?: VfsNode;
   status: CompareStatus;
 }
-
-const COMPARE_PAIRS = [
-  {
-    label: 'Projects\\site-v1  ↔  Projects\\site-v2',
-    left: 'C:\\Users\\Mayor\\Projects\\site-v1',
-    right: 'C:\\Users\\Mayor\\Projects\\site-v2',
-  },
-  {
-    label: 'Documents\\Backup  ↔  D:\\Backup\\Documents',
-    left: 'C:\\Users\\Mayor\\Documents\\Backup',
-    right: 'D:\\Backup\\Documents',
-  },
-];
 
 function stripExt(name: string): string {
   const i = name.lastIndexOf('.');
@@ -97,9 +86,20 @@ export function CompareModal({
   const deleteToRecycle = useVfsStore((s) => s.deleteToRecycle);
 
   const [mode, setMode] = useState<'folders' | 'files'>(initialMode);
+  const [comparePairs, setComparePairs] = useState<ComparePairPreset[]>([]);
   const [pairIdx, setPairIdx] = useState(0);
-  const [leftPath, setLeftPath] = useState(COMPARE_PAIRS[0].left);
-  const [rightPath, setRightPath] = useState(COMPARE_PAIRS[0].right);
+  const [leftPath, setLeftPath] = useState('');
+  const [rightPath, setRightPath] = useState('');
+
+  useEffect(() => {
+    filesApi.getExplorerMetadata().then((m) => {
+      setComparePairs(m.comparePairs);
+      if (m.comparePairs[0]) {
+        setLeftPath((prev) => prev || m.comparePairs[0].left);
+        setRightPath((prev) => prev || m.comparePairs[0].right);
+      }
+    });
+  }, []);
   const [tab, setTab] = useState('differences');
   const [bySize, setBySize] = useState(true);
   const [byDate, setByDate] = useState(true);
@@ -255,17 +255,17 @@ export function CompareModal({
                 { value: 'files', label: 'File diff' },
               ]}
             />
-            {mode === 'folders' && (
+            {mode === 'folders' && comparePairs.length > 0 && (
               <Select
                 value={String(pairIdx)}
                 onChange={(e) => {
                   const i = Number(e.target.value);
                   setPairIdx(i);
-                  setLeftPath(COMPARE_PAIRS[i].left);
-                  setRightPath(COMPARE_PAIRS[i].right);
+                  setLeftPath(comparePairs[i].left);
+                  setRightPath(comparePairs[i].right);
                 }}
               >
-                {COMPARE_PAIRS.map((p, i) => (
+                {comparePairs.map((p, i) => (
                   <option key={p.label} value={String(i)}>{p.label}</option>
                 ))}
               </Select>
