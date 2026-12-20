@@ -396,7 +396,7 @@ export function WidgetsPage() {
     <div className="space-y-6 pb-8">
       <PageHeader
         title="Widgets"
-        subtitle="Put live information on your desktop."
+        subtitle="Desktop panels for system and file data"
         actions={
           <Button
             variant="secondary"
@@ -764,7 +764,7 @@ export function WidgetsPage() {
             <div className="flex items-center justify-between gap-3 p-3 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-surface-sunken)]">
               <div>
                 <div className="text-[13px] font-medium text-[var(--text-primary)]">Hide during full-screen apps</div>
-                <div className="text-[12px] text-[var(--text-secondary)]">Keep videos and games distraction-free.</div>
+                <div className="text-[12px] text-[var(--text-secondary)]">Hide widgets over full-screen videos and games</div>
               </div>
               <Toggle
                 checked={globalSettings.hideOnFullscreen}
@@ -800,7 +800,7 @@ export function WidgetsPage() {
                 Widget library
               </h2>
               <p className="text-[12.5px] text-[var(--text-secondary)]">
-                Browse live panels powered by the same data as each page in DiskPilot.
+                Panels read from the same data as each DiskPilot page
               </p>
             </div>
             <Input
@@ -837,7 +837,7 @@ export function WidgetsPage() {
           {filteredCatalog.length === 0 ? (
             <EmptyState
               title="No matching widgets"
-              description="Try a different search term or clear your category filter."
+              description="No widgets match the search or category filter"
               actionLabel="Show all widgets"
               onAction={() => {
                 setSearch('');

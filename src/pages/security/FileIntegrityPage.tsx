@@ -198,7 +198,7 @@ export function FileIntegrityPage() {
       <PageHeader
         kicker="Security"
         title="File integrity"
-        subtitle="Check that a downloaded file is genuine and was not changed."
+        subtitle="Verify a file hash against an expected value"
       />
 
       <PageStateBoundary loading={loading}>
@@ -406,7 +406,7 @@ export function FileIntegrityPage() {
               <div className="p-6">
                 <EmptyState
                   title="No checks yet"
-                  description="Run your first file check above to see it saved here."
+                  description="Run a hash check above to list it here"
                 />
               </div>
             ) : (

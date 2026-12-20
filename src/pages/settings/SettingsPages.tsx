@@ -15,7 +15,7 @@ export function SettingsLandingPage() {
     <SectionLanding
       groupId="settings"
       cardLayout="list"
-      subtitle="Customize theme, density, safety guardrails, exclusions, and administrator privileges."
+      subtitle="Theme, density, safety rules, exclusions, and privileges"
     />
   );
 }
@@ -249,7 +249,7 @@ export function SettingsSafetyPage() {
             <option value="minimal">Minimal</option>
           </Select>
         </SetRow>
-        <SetRow title="Preview auto-arrange first" desc="Shows a preview and waits for your approval before any automatic move.">
+        <SetRow title="Preview sort rules first" desc="Shows a preview before moving files">
           <Toggle checked={s.alwaysDryRun} onChange={(v) => s.update({ alwaysDryRun: v })} />
         </SetRow>
       </SetSection>
@@ -451,7 +451,7 @@ export function SettingsAboutPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader kicker="SETTINGS" title="About DiskPilot" subtitle="A front-end preview, ready to connect to a Tauri 2 desktop app." />
+      <PageHeader kicker="SETTINGS" title="About DiskPilot" subtitle="Front-end preview for the Tauri 2 desktop app" />
 
       <Card className="space-y-4">
         {info ? (

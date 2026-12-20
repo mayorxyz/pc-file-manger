@@ -223,7 +223,7 @@ export function DownloadsPage() {
       <PageHeader
         kicker="Files"
         title="Downloads"
-        subtitle="Download files faster, pause and resume them, and keep them organized."
+        subtitle="Queue, pause, and resume file downloads"
       />
 
       {draggingLink && (
@@ -545,7 +545,7 @@ export function DownloadsPage() {
                   title={items.length === 0 ? 'No downloads yet' : 'No downloads match this filter'}
                   description={
                     items.length === 0
-                      ? 'Paste a link above or drop one anywhere on the page to get started.'
+                      ? 'Paste a link above or drop one on this page'
                       : 'Switch the filter chip to All to see your other downloads.'
                   }
                   actionLabel={items.length === 0 ? undefined : 'Show all'}

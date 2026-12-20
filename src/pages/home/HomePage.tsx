@@ -60,7 +60,7 @@ export function HomePage() {
   }, []);
 
   const batteryWh = battery ? (battery.fullChargeMWh / 1000).toFixed(1) : '';
-  const kicker = overview ? `${overview.deviceName} · ${overview.osShort}` : 'SYSTEM OVERVIEW';
+  const kicker = overview ? `${overview.deviceName} · ${overview.osShort}` : 'System';
   const driveLetter = drive?.letter ?? '—';
 
   const segmentData = days.map((d) => ({
@@ -78,8 +78,8 @@ export function HomePage() {
     <div className="space-y-6">
       <PageHeader
         kicker={kicker}
-        title="Overview"
-        subtitle="Calm summary of disk capacity, live load, and items worth reviewing."
+        title="Home"
+        subtitle="Disk capacity, current load, and items to review"
       />
 
       <PageStateBoundary loading={!drive || !overview || !cleanupOv || !bundle || !battery}>
@@ -160,7 +160,7 @@ export function HomePage() {
 
             <Card className="lg:col-span-4 flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="font-mono-label">LIVE NOW</span>
+                <span className="font-mono-label">Now</span>
                 <Pill tone="running">Sampling 1s</Pill>
               </div>
               <div className="my-2 flex justify-center">

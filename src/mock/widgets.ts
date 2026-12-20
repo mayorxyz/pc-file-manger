@@ -69,7 +69,7 @@ export const mockWidgetCatalog: WidgetCatalogItem[] = [
   {
     id: 'cpu-memory',
     name: 'CPU and memory',
-    description: 'Live processor and memory load.',
+    description: 'Processor and memory usage',
     category: 'Performance',
     availableSizes: ['Small', 'Medium', 'Large'],
     defaultSize: 'Medium',
@@ -89,7 +89,7 @@ export const mockWidgetCatalog: WidgetCatalogItem[] = [
   {
     id: 'temperature-fans',
     name: 'Temperature and fans',
-    description: 'Live CPU/GPU heat and fan speeds.',
+    description: 'CPU/GPU temperatures and fan speeds',
     category: 'Performance',
     availableSizes: ['Small', 'Medium', 'Large'],
     defaultSize: 'Medium',
@@ -130,7 +130,7 @@ export const mockWidgetCatalog: WidgetCatalogItem[] = [
   {
     id: 'downloads-live',
     name: 'Downloads in progress',
-    description: 'Live downloads count, speed, and progress.',
+    description: 'Downloads count, speed, and progress',
     category: 'Files',
     availableSizes: ['Small', 'Medium', 'Large'],
     defaultSize: 'Medium',
@@ -161,7 +161,7 @@ export const mockWidgetCatalog: WidgetCatalogItem[] = [
   {
     id: 'network-speed',
     name: 'Network speed',
-    description: 'Live download and upload speed graph.',
+    description: 'Download and upload speed graph',
     category: 'Network',
     availableSizes: ['Medium', 'Large'],
     defaultSize: 'Medium',
@@ -225,7 +225,7 @@ export const mockWidgetCatalog: WidgetCatalogItem[] = [
   {
     id: 'clock-date',
     name: 'Clock and date',
-    description: 'Clean live clock and today’s date.',
+    description: 'Clock and today’s date',
     category: 'Utility',
     availableSizes: ['Small', 'Medium'],
     defaultSize: 'Small',

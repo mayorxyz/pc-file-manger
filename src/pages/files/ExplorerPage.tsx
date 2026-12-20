@@ -980,7 +980,7 @@ export function ExplorerPage() {
       <PageHeader
         kicker="FILES"
         title="Explorer"
-        subtitle="Full virtual filesystem with dual panes, archives, batch rename, compare, shred, and docked terminal."
+        subtitle="Dual-pane file browser with archives, batch rename, compare, shred, and terminal"
         actions={
           <div className="flex items-center gap-2">
             <Button

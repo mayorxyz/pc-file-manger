@@ -61,14 +61,14 @@ export function FilesLandingPage() {
     <SectionLanding
       groupId="files"
       cardLayout="list"
-      subtitle="Browse tabs, search instantly, organize with tags, and run safe auto-arrange rules."
+      subtitle="Tabbed browser, search, tags, and sorting rules"
       stats={
         loaded
           ? [
               { label: 'INDEXED FILES', value: vfsNodes.length.toLocaleString(), sublabel: `${drives.length} drives` },
-              { label: 'ACTIVE RULES', value: String(activeRules), sublabel: 'Auto-arrange' },
+              { label: 'ACTIVE RULES', value: String(activeRules), sublabel: 'Sort by type' },
               { label: 'ACTIVE TRANSFERS', value: String(runningTransfers.length), sublabel: runningTransfers.length ? `${Math.round(totalSpeed)} MB/s` : 'Idle' },
-              { label: 'SAVED SEARCHES', value: String(searches.length), sublabel: 'Instant index' },
+              { label: 'SAVED SEARCHES', value: String(searches.length), sublabel: 'Indexed' },
             ]
           : [
               { label: 'INDEXED FILES', value: '—' },
@@ -108,8 +108,8 @@ export function FileSearchPage() {
     <div className="space-y-6">
       <PageHeader kicker="FILES" title="Search" subtitle="Search names, paths, and saved filter queries across indexed drives." />
       <PageStateBoundary>
-        <div className="flex flex-wrap items-start gap-4">
-          <Card className="w-full sm:w-[220px] sm:shrink-0 space-y-2 self-start sticky top-4 max-h-[calc(100vh-var(--titlebar-height)-var(--topbar-height)-32px)] overflow-y-auto">
+        <div className="flex flex-col lg:flex-row lg:items-start gap-4">
+          <Card className="w-full lg:w-[220px] lg:shrink-0 space-y-2 lg:sticky lg:top-[100px] lg:max-h-[calc(100vh-var(--titlebar-height)-124px)] lg:overflow-y-auto">
             <div className="font-mono-label mb-2">SAVED SEARCHES</div>
             {saved.map((s) => (
               <button
@@ -123,7 +123,7 @@ export function FileSearchPage() {
               </button>
             ))}
           </Card>
-          <div className="flex-1 min-w-[240px] space-y-4">
+          <div className="w-full lg:flex-1 min-w-0 space-y-4">
             <Card padding="sm" className="flex flex-wrap items-center gap-2">
               <Input
                 value={query}
@@ -163,7 +163,7 @@ export function CollectionsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader kicker="FILES" title="Collections" subtitle="Organize files across folders with color tags and live smart collections." />
+      <PageHeader kicker="FILES" title="Collections" subtitle="Color tags and saved rule collections" />
       <PageStateBoundary>
         <div className="space-y-6">
           <div className="space-y-3">
@@ -179,7 +179,7 @@ export function CollectionsPage() {
             </div>
           </div>
           <div className="space-y-3">
-            <div className="font-mono-label">SMART COLLECTIONS</div>
+            <div className="font-mono-label">Rule collections</div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {cols.map((c) => (
                 <Card key={c.id} className="space-y-2">
@@ -225,7 +225,7 @@ export function ArrangeLandingPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader kicker="FILES" title="Auto-arrange" subtitle={`${activeCount} rules active · Always previews before moving files.`} />
+      <PageHeader kicker="FILES" title="Sort by type" subtitle={`${activeCount} rules active · Previews before moving files`} />
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <NavCard icon={<Sparkles size={18} />} title="Rules" description="Enable, edit, and tune sorting templates" summary={`${activeCount} active`} to="/files/arrange/rules" />
         <NavCard icon={<Search size={18} />} title="Dry-run preview" description="Inspect every planned move before applying" summary={`${preview.length} pending`} to="/files/arrange/preview" />
@@ -473,7 +473,7 @@ export function ArrangeHistoryPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader kicker="AUTO-ARRANGE" title="History & undo" subtitle="Every move batch can be reversed safely." />
+      <PageHeader kicker="Sort by type" title="History & undo" subtitle="Previous move batches that can be reversed" />
       <DataTable
         rows={batches}
         getRowId={(r) => r.id}
@@ -525,7 +525,7 @@ export function TransfersPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader kicker="FILES" title="Transfers" subtitle="Queued copy, move, and archive jobs synced live with Explorer." />
+      <PageHeader kicker="FILES" title="Transfers" subtitle="Copy, move, and archive queue synced with Explorer" />
       <PageStateBoundary>
         <div className="space-y-4">
           {jobs.length === 0 ? (

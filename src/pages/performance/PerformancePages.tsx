@@ -38,7 +38,7 @@ export function PerformanceLandingPage() {
     <SectionLanding
       groupId="performance"
       cardLayout="list"
-      subtitle="Live task monitoring, process controls, startup impact, and Windows services."
+      subtitle="Processes, startup impact, and Windows services"
       hero={
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
           {tiles.map((t) => (
@@ -356,7 +356,7 @@ export function PerfOverviewPage({ focus = 'cpu' }: { focus?: string }) {
 
   return (
     <div className="space-y-6">
-      <PageHeader kicker="PERFORMANCE" title={`Live overview · ${active.title}`} subtitle="Real-time 1-second hardware telemetry." />
+      <PageHeader kicker="PERFORMANCE" title={`Meters · ${active.title}`} subtitle="1-second hardware sampling" />
       <PageStateBoundary>
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           <div className="lg:col-span-3 space-y-2">
@@ -387,7 +387,7 @@ export function PerfOverviewPage({ focus = 'cpu' }: { focus?: string }) {
                 <div className="font-mono-label">{active.title.toUpperCase()}</div>
                 <div className="text-[28px] font-medium tracking-[-0.02em] tabular-nums">{active.sub}</div>
               </div>
-              <Pill tone="running">Live 1s</Pill>
+              <Pill tone="running">1s</Pill>
             </div>
 
             <LiveGraph data={active.data} height={210} showGrid />

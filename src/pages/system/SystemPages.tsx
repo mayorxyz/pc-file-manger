@@ -51,7 +51,7 @@ export function SystemLandingPage() {
     <SectionLanding
       groupId="system"
       cardLayout="list"
-      subtitle="Hardware specifications, UEFI/BIOS tools, SMART diagnostics, and upgrade headroom."
+      subtitle="Hardware specifications, UEFI/BIOS tools, and SMART diagnostics"
       hero={
         <Card className="flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -421,7 +421,7 @@ export function MemorySlotDetailPage() {
 
               <Card className="space-y-2">
                 <div className="font-mono-label">
-                  {meta.filled ? 'UPGRADE HEADROOM' : 'IF YOU POPULATE THIS SLOT'}
+                  {meta.filled ? 'Expansion' : 'Empty slot'}
                 </div>
                 <p className="text-[13px] text-[var(--text-secondary)]">{meta.upgradeNote}</p>
                 <Link

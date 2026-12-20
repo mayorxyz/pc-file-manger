@@ -41,7 +41,7 @@ export function SecurityLandingPage() {
     <SectionLanding
       groupId="security"
       cardLayout="list"
-      subtitle="Audit startup persistence, review device permissions, guard USB drives, and lock sensitive folders."
+      subtitle="Startup entries, permissions, USB drives, and locked folders"
       stats={
         loaded
           ? [

@@ -24,7 +24,7 @@ export const mockDefaultExclusions: string[] = [
 
 export const mockAboutInfo: SettingsAboutInfo = {
   productName: 'DiskPilot Desktop Utility',
-  description: 'A calm, local-first workstation cockpit for storage, live performance, network hygiene, and file organization.',
+  description: 'Local desktop utility for storage, performance, network usage, and files.',
   buildChannel: 'Preview',
   buildNote: 'Interactive UI prototype',
   desktopTarget: 'Tauri 2',

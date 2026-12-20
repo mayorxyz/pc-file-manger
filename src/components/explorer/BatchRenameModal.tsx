@@ -326,7 +326,7 @@ export function BatchRenameModal({
         open={open}
         onClose={onClose}
         title="Batch rename"
-        subtitle={`${items.length} selected item${items.length === 1 ? '' : 's'} · Preview updates live`}
+        subtitle={`${items.length} selected item${items.length === 1 ? '' : 's'} · Preview`}
         size="lg"
         footer={
           <div className="w-full flex flex-wrap items-center justify-between gap-2">

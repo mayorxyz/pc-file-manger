@@ -62,7 +62,7 @@ export function AutomationLandingPage() {
     <SectionLanding
       groupId="automation"
       cardLayout="list"
-      subtitle="Automate routine cleanups, profile switches, and proactive alerts."
+      subtitle="Scheduled cleanups, profiles, and alert thresholds"
       stats={
         loaded
           ? [
@@ -108,7 +108,7 @@ export function ReportsLandingPage() {
     <SectionLanding
       groupId="reports"
       cardLayout="list"
-      subtitle="Audit every operation performed by DiskPilot and export formatted summaries."
+      subtitle="Action history and report exports"
       stats={
         loaded
           ? [
@@ -162,7 +162,7 @@ export function AutomationRulesPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader kicker="AUTOMATION" title="Rules" subtitle="Tell the app what to do automatically: when something happens, then take an action." />
+      <PageHeader kicker="AUTOMATION" title="Rules" subtitle="Trigger, condition, and action rules" />
 
       <div className="grid grid-cols-3 gap-3">
         <AutoStat label="Active" value={String(active)} hint="running" />
@@ -236,7 +236,7 @@ export function MaintenancePage() {
   if (!config) {
     return (
       <div className="space-y-6">
-        <PageHeader kicker="AUTOMATION" title="Weekly maintenance" subtitle="A routine clean-up that runs on its own." />
+        <PageHeader kicker="AUTOMATION" title="Weekly maintenance" subtitle="Scheduled weekly cleanup" />
         <Card className="py-12 text-center text-xs text-[var(--text-tertiary)]">Loading maintenance schedule…</Card>
       </div>
     );
@@ -247,7 +247,7 @@ export function MaintenancePage() {
       <PageHeader
         kicker="AUTOMATION"
         title="Weekly maintenance"
-        subtitle="A routine clean-up that runs on its own."
+        subtitle="Scheduled weekly cleanup"
         actions={
           <Button
             variant="primary"
@@ -338,7 +338,7 @@ export function ProfilesPage() {
       <PageHeader
         kicker="AUTOMATION"
         title="Profiles"
-        subtitle="Switch your whole setup with one click, such as Work, Battery saver, or Gaming."
+        subtitle="Presets for Work, Battery saver, and Gaming"
         actions={<Button variant="primary" onClick={() => setCreateOpen(true)}>Create profile</Button>}
       />
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -427,7 +427,7 @@ export function AlertsConfigPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader kicker="AUTOMATION" title="Alert thresholds" subtitle="Get a quiet heads-up when something crosses a safe limit." />
+      <PageHeader kicker="AUTOMATION" title="Alert thresholds" subtitle="Limits that trigger notifications" />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {rows.map((row) => {
           const n = parseFloat(row.val);
@@ -546,7 +546,7 @@ export function ActionLogPage() {
       <PageHeader
         kicker="REPORTS"
         title="Action log"
-        subtitle="A record of everything the app has done, with undo where possible."
+        subtitle="Recorded actions with undo"
         actions={
           <SegmentedControl
             size="sm"
@@ -630,7 +630,7 @@ export function ExportPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader kicker="REPORTS" title="Export" subtitle="Save your system report as a file. Pick the format that suits you." />
+      <PageHeader kicker="REPORTS" title="Export" subtitle="Save system report as PDF, CSV, or HTML" />
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {formats.map((f) => (
           <Card key={f.id} className="flex flex-col justify-between gap-5 transition-colors duration-200 hover:border-[var(--border-strong)]">

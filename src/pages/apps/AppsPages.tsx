@@ -30,7 +30,7 @@ export function AppsLandingPage() {
   return (
     <SectionLanding
       groupId="apps"
-      subtitle="Control installed applications, block persistent auto-updaters, and remove preinstalled bloat."
+      subtitle="Installed apps, updater controls, and preinstalled package removal"
       stats={[
         { label: 'TRACKED APPS', value: String(apps.length), sublabel: `${formatBytes(totalBytes, 1)} total` },
         { label: 'UPDATES PENDING', value: String(updatesPending), delta: `${updatesBlocked} blocked`, deltaTone: 'neutral' },

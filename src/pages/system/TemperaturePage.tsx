@@ -336,7 +336,7 @@ export function TemperaturePage() {
       status: 'Completed',
       undoable: false,
     });
-    toast.show('Opening Processes', 'Check live CPU and GPU usage.');
+    toast.show('Opening Processes', 'CPU and GPU usage');
     navigate('/performance/processes');
   };
 
@@ -345,7 +345,7 @@ export function TemperaturePage() {
       <PageHeader
         kicker="System"
         title="Temperature and fans"
-        subtitle="How hot the PC is right now, and what is heating it up."
+        subtitle="Temperatures, fan speeds, and apps using the most heat"
       />
 
       <PageStateBoundary loading={loading || !snapshot}>

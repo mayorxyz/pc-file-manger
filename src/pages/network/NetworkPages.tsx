@@ -427,7 +427,7 @@ export function NetworkLandingPage() {
     <SectionLanding
       groupId="network"
       cardLayout="list"
-      subtitle="Track per-app bandwidth, curb idle background transfers, and guard data caps."
+      subtitle="Per-app bandwidth, background transfers, and data limits"
       hero={
         <div className="space-y-4">
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
@@ -1076,7 +1076,7 @@ export function ConnectionsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader kicker="NETWORK" title="Live connections" subtitle="Active remote endpoints opened by running processes." />
+      <PageHeader kicker="NETWORK" title="Connections" subtitle="Active remote endpoints opened by running processes" />
       <DataTable
         rows={rows}
         getRowId={(r) => r.id}
@@ -1228,7 +1228,7 @@ export function DataBundlePage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader kicker="NETWORK" title="Data bundle tracker" subtitle="Keep metered hotspot plans from running dry unexpectedly." />
+      <PageHeader kicker="NETWORK" title="Data bundle" subtitle="Metered plan usage and threshold alerts" />
       <PageStateBoundary loading={!bundle}>
         {bundle && (
           <div className="space-y-6">

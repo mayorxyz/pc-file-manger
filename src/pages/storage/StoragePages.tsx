@@ -552,7 +552,7 @@ export function AnalyzerPage() {
       <PageHeader
         kicker={files.length > 0 ? `STORAGE · ${formatNumber(files.length)} INDEXED FILES` : 'STORAGE'}
         title="Analyzer"
-        subtitle="Explore space consumption via folder tree, squarified treemap, or virtualized top files."
+        subtitle="Folder tree, treemap, and largest files"
         actions={
           <SegmentedControl
             value={view}
@@ -773,7 +773,7 @@ export function CleanupLandingPage() {
       <PageHeader
         kicker="STORAGE"
         title="Cleanup"
-        subtitle="Safe reclaimable space across junk, duplicates, old media, and developer caches."
+        subtitle="Reclaimable space across junk, duplicates, old files, and developer caches"
         actions={
           <Button variant="primary" disabled={!ov} iconLeft={<Trash2 size={14} />} onClick={() => setConfirmOpen(true)}>
             Clean selected ({safeLabel})

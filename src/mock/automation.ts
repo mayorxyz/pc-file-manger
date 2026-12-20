@@ -13,7 +13,7 @@ import { GB, MB } from '../lib/format';
 export const mockAutomationRules: AutomationRule[] = [
   { id: 'au-1', name: 'Auto-clean junk on low space', trigger: 'Free space < 10 GB on C:', condition: 'No installer running', action: 'Clean Safe junk categories', enabled: true, lastTriggered: '2026-12-11' },
   { id: 'au-2', name: 'Pause heavy updaters on hotspot', trigger: 'Network is metered', condition: 'Any updater active', action: 'Block outbound updater traffic', enabled: true, lastTriggered: 'Today, 07:45' },
-  { id: 'au-3', name: 'Weekly Downloads tidy', trigger: 'Every Sunday at 20:00', condition: 'Always dry-run enabled', action: 'Queue Auto-arrange preview', enabled: false, lastTriggered: 'Never' },
+  { id: 'au-3', name: 'Weekly Downloads tidy', trigger: 'Every Sunday at 20:00', condition: 'Always dry-run enabled', action: 'Queue sort by type preview', enabled: false, lastTriggered: 'Never' },
 ];
 
 export const mockAutomationTemplates: AutomationRuleTemplate[] = [
@@ -40,7 +40,7 @@ export const mockPowerProfiles: PowerProfile[] = [
   {
     id: 'battery',
     name: 'Battery saver',
-    description: 'Extends runtime on the road by curbing background radio and CPU wakeups.',
+    description: 'Reduces background network and CPU activity on battery.',
     changes: ['Throttle background data', 'Lower display refresh to 60 Hz', 'Suspend idle browser tabs', 'Stop non-essential services'],
     active: false,
   },
@@ -56,7 +56,7 @@ export const mockMaintenanceConfig: MaintenanceConfig = {
     'Flush stale DNS and thumbnail caches',
     'Check SSD SMART wear and NVMe temperature',
     'Audit new startup entries for unsigned binaries',
-    'Prepare dry-run auto-arrange preview for Downloads',
+    'Prepare dry-run sort by type preview for Downloads',
   ],
 };
 
