@@ -13,19 +13,13 @@ export function Pill({ tone = 'idle', children, className, hideDot = false }: Pi
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap shrink-0 border',
-        tone === 'healthy' &&
-          'bg-[var(--status-good-bg)] text-[var(--status-good)] border-[var(--status-good-border)]',
-        tone === 'warning' &&
-          'bg-[var(--status-warn-bg)] text-[var(--status-warn)] border-[var(--status-warn-border)]',
-        tone === 'critical' &&
-          'bg-[var(--status-crit-bg)] text-[var(--status-crit)] border-[var(--status-crit-border)]',
-        tone === 'idle' &&
-          'bg-[var(--status-idle-bg)] text-[var(--status-idle)] border-[var(--status-idle-border)]',
-        tone === 'running' &&
-          'bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--border-strong)]',
-        tone === 'neutral' &&
-          'bg-[var(--bg-surface-subtle)] text-[var(--text-secondary)] border-[var(--border-hairline)]',
+        'inline-flex items-center gap-1.5 text-[11px] font-medium whitespace-nowrap shrink-0',
+        tone === 'healthy' && 'text-[var(--status-good)]',
+        tone === 'warning' && 'text-[var(--status-warn)]',
+        tone === 'critical' && 'text-[var(--status-crit)]',
+        tone === 'idle' && 'text-[var(--text-tertiary)]',
+        tone === 'running' && 'text-[var(--text-primary)]',
+        tone === 'neutral' && 'text-[var(--text-secondary)]',
         className,
       )}
     >

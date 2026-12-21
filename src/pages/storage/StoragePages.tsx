@@ -1234,7 +1234,7 @@ export function ForecastPage() {
                 <span className="font-mono-label">USED SPACE & PROJECTION ({drive?.letter ?? '—'})</span>
                 <span className="font-mono-label">Full in about {forecast.meta.weeksRemaining} weeks</span>
               </div>
-              <TrendLineChart data={forecast.points} limitValue={limitGB} limitLabel={`${limitGB} GB limit`} unit="GB" height={220} />
+              <TrendLineChart data={forecast.points} limitValue={limitGB} limitLabel={`${limitGB} GB limit`} unit="GB" height={200} />
             </Card>
           )}
           <div className="space-y-3">

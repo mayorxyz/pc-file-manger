@@ -1316,7 +1316,20 @@ export function UptimePage() {
         getRowId={(r) => r.id}
         columns={[
           { id: 'time', header: 'Time', cell: (r) => <span className="font-mono text-xs">{r.time}</span> },
-          { id: 'type', header: 'Event', cell: (r) => <Pill tone={r.type === 'Outage' ? 'critical' : 'warning'}>{r.type}</Pill> },
+          {
+            id: 'type',
+            header: 'Event',
+            cell: (r) => (
+              <span className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 rounded-full shrink-0"
+                  style={{ background: r.type === 'Outage' ? 'var(--status-crit)' : 'var(--status-warn)' }}
+                />
+                {r.type}
+              </span>
+            ),
+          },
           { id: 'dur', header: 'Duration', align: 'right', cell: (r) => <span className="font-mono text-xs">{r.durationSec}s</span> },
           { id: 'note', header: 'Detail', cell: (r) => <span className="text-xs text-[var(--text-secondary)]">{r.note}</span> },
         ]}
