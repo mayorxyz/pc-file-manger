@@ -6,9 +6,10 @@
   "main": "dist-electron/main.mjs",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
-    "build:electron": "node scripts/build-electron.mjs",
+    "icons": "node scripts/make-icons.mjs",
+    "build:electron": "npm run icons && node scripts/build-electron.mjs",
     "build": "vite build && npm run build:electron",
-    "dist:win": "npm run build && electron-builder --win nsis portable --x64",
+    "dist:win": "npm run icons && test -f build/icon.ico && npm run build && electron-builder --win nsis portable --x64",
     "smoke": "electron . --smoke",
     "test:unit": "tsx --test tests/pureLogic.test.ts",
     "preview": "vite preview",
@@ -40,6 +41,8 @@
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
     "esbuild": "^0.28.2",
+    "png-to-ico": "^3.0.2",
+    "sharp": "^0.35.6",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2"

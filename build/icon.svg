@@ -1,0 +1,60 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="dp-bg" x1="128" y1="64" x2="896" y2="960" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B1B34" />
+      <stop offset="55%" stop-color="#0F2C56" />
+      <stop offset="100%" stop-color="#081529" />
+    </linearGradient>
+    <linearGradient id="dp-platter" x1="220" y1="220" x2="804" y2="804" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F8FAFC" />
+      <stop offset="100%" stop-color="#B9CBE0" />
+    </linearGradient>
+    <linearGradient id="dp-arrow" x1="290" y1="734" x2="806" y2="218" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22D3EE" />
+      <stop offset="100%" stop-color="#67E8F9" />
+    </linearGradient>
+    <clipPath id="dp-rounded">
+      <rect x="32" y="32" width="960" height="960" rx="220" />
+    </clipPath>
+  </defs>
+
+  <!-- Rounded-square dark navy to deep blue background -->
+  <rect x="32" y="32" width="960" height="960" rx="220" fill="url(#dp-bg)" />
+
+  <g clip-path="url(#dp-rounded)">
+    <!-- Platter outer ring (light steel / white) -->
+    <circle cx="512" cy="512" r="306" stroke="url(#dp-platter)" stroke-width="88" />
+
+    <!-- Concentric platter data grooves -->
+    <circle cx="512" cy="512" r="218" stroke="#E2EBF5" stroke-opacity="0.42" stroke-width="22" />
+    <circle cx="512" cy="512" r="158" stroke="#E2EBF5" stroke-opacity="0.26" stroke-width="16" />
+
+    <!-- Center hub -->
+    <circle cx="512" cy="512" r="96" fill="url(#dp-platter)" />
+    <circle cx="512" cy="512" r="46" fill="#0B1B34" />
+
+    <!-- Pilot navigation arrow cutout halo for crisp separation across platter -->
+    <g transform="translate(512 512) rotate(-45)">
+      <path
+        d="M -292 0 L -28 -84 L -28 -148 L 368 0 L -28 148 L -28 84 Z"
+        fill="#0B1B34"
+        stroke="#0B1B34"
+        stroke-width="34"
+        stroke-linejoin="round"
+      />
+      <!-- Bright cyan pilot arrow / compass needle -->
+      <path
+        d="M -258 0 L 20 -66 L 20 -132 L 336 0 L 20 132 L 20 66 Z"
+        fill="url(#dp-arrow)"
+        stroke="url(#dp-arrow)"
+        stroke-width="12"
+        stroke-linejoin="round"
+      />
+      <!-- Crisp inner spindle anchor dot -->
+      <circle cx="0" cy="0" r="28" fill="#0B1B34" />
+    </g>
+  </g>
+
+  <!-- Subtle edge rim for dark-background legibility -->
+  <rect x="34" y="34" width="956" height="956" rx="218" stroke="#E2EBF5" stroke-opacity="0.16" stroke-width="4" />
+</svg>

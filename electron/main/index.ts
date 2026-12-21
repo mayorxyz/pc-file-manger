@@ -29,12 +29,19 @@ function applySettingSideEffect(key: string, value: unknown): void {
   }
 }
 
+function resolveBuildAsset(filename: string): string {
+  if (app.isPackaged) {
+    return path.join(process.resourcesPath, 'build', filename);
+  }
+  return path.join(__dirname, '..', 'build', filename);
+}
+
 function createTray(): void {
   if (tray) return;
   try {
-    const iconPath = path.join(__dirname, '..', 'build', 'icon.png');
+    const iconPath = resolveBuildAsset('tray.png');
     const icon = nativeImage.createFromPath(iconPath);
-    tray = new Tray(icon.isEmpty() ? nativeImage.createEmpty() : icon.resize({ width: 16, height: 16 }));
+    tray = new Tray(icon.isEmpty() ? nativeImage.createEmpty() : icon);
     tray.setToolTip('DiskPilot');
     tray.setContextMenu(
       Menu.buildFromTemplate([
@@ -72,6 +79,7 @@ function createMainWindow(): BrowserWindow {
     minHeight: 640,
     show: false,
     title: 'DiskPilot',
+    icon: resolveBuildAsset('icon.png'),
     backgroundColor: '#111214',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),

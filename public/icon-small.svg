@@ -1,0 +1,36 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="dp-bg-sm" x1="128" y1="64" x2="896" y2="960" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B1B34" />
+      <stop offset="100%" stop-color="#113566" />
+    </linearGradient>
+    <linearGradient id="dp-platter-sm" x1="200" y1="200" x2="824" y2="824" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#C8D6E8" />
+    </linearGradient>
+  </defs>
+
+  <!-- Simplified rounded-square background for 16-32px and tray clarity -->
+  <rect x="24" y="24" width="976" height="976" rx="216" fill="url(#dp-bg-sm)" />
+
+  <!-- Bold platter ring only (no fine concentric rings) -->
+  <circle cx="512" cy="512" r="296" stroke="url(#dp-platter-sm)" stroke-width="124" />
+
+  <!-- Bold cyan pilot navigation arrow cutting diagonally across platter -->
+  <g transform="translate(512 512) rotate(-45)">
+    <path
+      d="M -276 0 L 14 -86 L 14 -168 L 382 0 L 14 168 L 14 86 Z"
+      fill="#0B1B34"
+      stroke="#0B1B34"
+      stroke-width="46"
+      stroke-linejoin="round"
+    />
+    <path
+      d="M -240 0 L 34 -72 L 34 -146 L 344 0 L 34 146 L 34 72 Z"
+      fill="#22D3EE"
+      stroke="#22D3EE"
+      stroke-width="16"
+      stroke-linejoin="round"
+    />
+  </g>
+</svg>

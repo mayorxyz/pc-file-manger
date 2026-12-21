@@ -10,14 +10,27 @@ files:
   - dist/**/*
   - dist-electron/**/*
   - build/icon.png
+  - build/icon.ico
+  - build/tray.png
+  - build/tray-16.png
   - package.json
   - node_modules/systeminformation/**/*
   - node_modules/electron-store/**/*
 
+extraResources:
+  - from: build/icon.png
+    to: build/icon.png
+  - from: build/icon.ico
+    to: build/icon.ico
+  - from: build/tray.png
+    to: build/tray.png
+  - from: build/tray-16.png
+    to: build/tray-16.png
+
 asar: true
 
 win:
-  icon: build/icon.png
+  icon: build/icon.ico
   target:
     - target: nsis
       arch:
@@ -34,6 +47,9 @@ nsis:
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: DiskPilot
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerHeaderIcon: build/icon.ico
 
 portable:
   artifactName: DiskPilot-${version}-x64-portable.exe
