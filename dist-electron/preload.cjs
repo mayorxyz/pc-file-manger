@@ -1,0 +1,326 @@
+// electron/main/preload.ts
+var import_electron = require("electron");
+
+// electron/shared/ipcChannels.ts
+var IPC = {
+  // Meta & environment
+  APP_INFO: "app:info",
+  APP_LOG_LIST: "app:logs",
+  APP_IS_ELEVATED: "app:isElevated",
+  APP_REQUEST_ELEVATION: "app:requestElevation",
+  APP_SMOKE_PING: "app:smokePing",
+  // Live metrics push channel
+  METRICS_UPDATE: "metrics:update",
+  METRICS_GET_LATEST: "metrics:getLatest",
+  METRICS_SET_INTERVAL: "metrics:setInterval",
+  // System info
+  SYSTEM_OVERVIEW: "system:overview",
+  SYSTEM_BIOS: "system:bios",
+  SYSTEM_MEMORY_SLOTS: "system:memorySlots",
+  SYSTEM_BATTERY: "system:battery",
+  SYSTEM_DISPLAYS: "system:displays",
+  SYSTEM_HARDWARE_LOG: "system:hardwareLog",
+  SYSTEM_UPGRADE_ITEMS: "system:upgradeItems",
+  SYSTEM_WIN11_CHECKS: "system:win11Checks",
+  SYSTEM_REBOOT_FIRMWARE: "system:rebootFirmware",
+  // Thermal
+  THERMAL_SNAPSHOT: "thermal:snapshot",
+  // Performance / Processes
+  PERF_PROCESSES: "perf:processes",
+  PERF_PROCESS_KILL: "perf:processKill",
+  PERF_HARDWARE_SPECS: "perf:hardwareSpecs",
+  PERF_APP_HISTORY: "perf:appHistory",
+  PERF_SCREEN_TIME: "perf:screenTime",
+  PERF_STARTUP: "perf:startup",
+  PERF_STARTUP_TOGGLE: "perf:startupToggle",
+  PERF_USERS: "perf:users",
+  PERF_USER_DISCONNECT: "perf:userDisconnect",
+  PERF_SERVICES: "perf:services",
+  PERF_SERVICE_ACTION: "perf:serviceAction",
+  PERF_SERVICE_STARTUP: "perf:serviceStartup",
+  // Storage
+  STORAGE_DRIVES: "storage:drives",
+  STORAGE_ANALYZE_START: "storage:analyzeStart",
+  STORAGE_ANALYZE_CANCEL: "storage:analyzeCancel",
+  STORAGE_ANALYZE_PROGRESS: "storage:analyzeProgress",
+  STORAGE_ANALYZE_RESULT: "storage:analyzeResult",
+  STORAGE_BREAKDOWN: "storage:breakdown",
+  STORAGE_LARGEST_FOLDERS: "storage:largestFolders",
+  STORAGE_HISTORY_30D: "storage:history30d",
+  STORAGE_FORECAST: "storage:forecast",
+  STORAGE_JUNK_SCAN: "storage:junkScan",
+  STORAGE_JUNK_CLEAN: "storage:junkClean",
+  STORAGE_DUP_SCAN_START: "storage:dupScanStart",
+  STORAGE_DUP_SCAN_CANCEL: "storage:dupScanCancel",
+  STORAGE_DUP_PROGRESS: "storage:dupProgress",
+  STORAGE_DEV_CACHES: "storage:devCaches",
+  STORAGE_RECYCLE_LIST: "storage:recycleList",
+  STORAGE_RECYCLE_EMPTY: "storage:recycleEmpty",
+  STORAGE_LEFTOVERS_SCAN: "storage:leftoversScan",
+  STORAGE_LEFTOVERS_CLEAN: "storage:leftoversClean",
+  // Files
+  FILES_QUICK_ACCESS: "files:quickAccess",
+  FILES_RECENT: "files:recent",
+  FILES_LIST: "files:list",
+  FILES_MKDIR: "files:mkdir",
+  FILES_RENAME: "files:rename",
+  FILES_COPY_START: "files:copyStart",
+  FILES_MOVE_START: "files:moveStart",
+  FILES_TRANSFER_CANCEL: "files:transferCancel",
+  FILES_TRANSFER_PROGRESS: "files:transferProgress",
+  FILES_TRASH: "files:trash",
+  FILES_DELETE_PERMANENT: "files:deletePermanent",
+  FILES_OPEN: "files:open",
+  FILES_REVEAL: "files:reveal",
+  FILES_PICK_FOLDER: "files:pickFolder",
+  FILES_PICK_FILE: "files:pickFile",
+  FILES_HASH: "files:hash",
+  FILES_ARCHIVE_TEST: "files:archiveTest",
+  FILES_SEARCH_START: "files:searchStart",
+  FILES_SEARCH_CANCEL: "files:searchCancel",
+  FILES_SEARCH_RESULT: "files:searchResult",
+  FILES_SAVED_SEARCHES_GET: "files:savedSearchesGet",
+  FILES_SAVED_SEARCHES_SAVE: "files:savedSearchesSave",
+  FILES_TAGS_GET: "files:tagsGet",
+  FILES_COLLECTIONS_GET: "files:collectionsGet",
+  FILES_ARRANGE_RULES_GET: "files:arrangeRulesGet",
+  FILES_ARRANGE_RULES_SAVE: "files:arrangeRulesSave",
+  FILES_ARRANGE_PREVIEW: "files:arrangePreview",
+  FILES_ARRANGE_APPLY: "files:arrangeApply",
+  FILES_ARRANGE_UNDO: "files:arrangeUndo",
+  FILES_ARRANGE_HISTORY: "files:arrangeHistory",
+  // Downloads
+  DOWNLOADS_LIST: "downloads:list",
+  DOWNLOADS_SETTINGS_GET: "downloads:settingsGet",
+  DOWNLOADS_SETTINGS_SAVE: "downloads:settingsSave",
+  DOWNLOADS_ADD: "downloads:add",
+  DOWNLOADS_ACTION: "downloads:action",
+  DOWNLOADS_UPDATE: "downloads:update",
+  // Apps
+  APPS_INSTALLED: "apps:installed",
+  APPS_UPDATES: "apps:updates",
+  APPS_UNINSTALL: "apps:uninstall",
+  APPS_DEBLOAT_LIST: "apps:debloatList",
+  APPS_DEBLOAT_REMOVE: "apps:debloatRemove",
+  // Network
+  NET_CONNECTIONS: "net:connections",
+  NET_FIREWALL_LIST: "net:firewallList",
+  NET_FIREWALL_TOGGLE: "net:firewallToggle",
+  NET_FIREWALL_ADD: "net:firewallAdd",
+  NET_USAGE: "net:usage",
+  NET_DATA_LIMIT_GET: "net:dataLimitGet",
+  NET_DATA_LIMIT_SAVE: "net:dataLimitSave",
+  NET_DATA_LIMIT_RESET: "net:dataLimitReset",
+  NET_SPEED_TEST: "net:speedTest",
+  NET_UPTIME: "net:uptime",
+  NET_PING_ONCE: "net:pingOnce",
+  NET_TELEMETRY_LIST: "net:telemetryList",
+  // Security
+  SEC_STARTUP_AUDIT: "sec:startupAudit",
+  SEC_PERMISSIONS: "sec:permissions",
+  SEC_USB_LIST: "sec:usbList",
+  SEC_USB_EJECT: "sec:usbEject",
+  SEC_VAULTS_LIST: "sec:vaultsList",
+  SEC_VAULT_CREATE: "sec:vaultCreate",
+  SEC_VAULT_LOCK: "sec:vaultLock",
+  SEC_INTEGRITY_CHECK: "sec:integrityCheck",
+  SEC_INTEGRITY_HISTORY: "sec:integrityHistory",
+  // Automation
+  AUTO_RULES_GET: "auto:rulesGet",
+  AUTO_RULES_SAVE: "auto:rulesSave",
+  AUTO_MAINTENANCE_GET: "auto:maintenanceGet",
+  AUTO_MAINTENANCE_SAVE: "auto:maintenanceSave",
+  AUTO_MAINTENANCE_RUN: "auto:maintenanceRun",
+  AUTO_PROFILES_GET: "auto:profilesGet",
+  AUTO_PROFILE_ACTIVATE: "auto:profileActivate",
+  AUTO_ALERTS_GET: "auto:alertsGet",
+  AUTO_ALERTS_LIST: "auto:alertsList",
+  AUTO_ALERTS_SAVE: "auto:alertsSave",
+  // Reports
+  REPORTS_ACTIONS_LIST: "reports:actionsList",
+  REPORTS_ACTIONS_ADD: "reports:actionsAdd",
+  REPORTS_ACTIONS_UNDO: "reports:actionsUndo",
+  REPORTS_EXPORT: "reports:export",
+  // Widgets
+  WIDGETS_SNAPSHOT: "widgets:snapshot",
+  WIDGETS_LAYOUT_GET: "widgets:layoutGet",
+  WIDGETS_LAYOUT_SAVE: "widgets:layoutSave",
+  // Settings
+  SETTINGS_GET: "settings:get",
+  SETTINGS_SET: "settings:set",
+  SETTINGS_RESET: "settings:reset"
+};
+
+// electron/main/preload.ts
+function subscribe(channel, cb) {
+  const listener = (_event, payload) => cb(payload);
+  import_electron.ipcRenderer.on(channel, listener);
+  return () => import_electron.ipcRenderer.removeListener(channel, listener);
+}
+var api = {
+  isDesktop: true,
+  platform: process.platform,
+  app: {
+    getInfo: () => import_electron.ipcRenderer.invoke(IPC.APP_INFO),
+    getLogs: () => import_electron.ipcRenderer.invoke(IPC.APP_LOG_LIST),
+    isElevated: () => import_electron.ipcRenderer.invoke(IPC.APP_IS_ELEVATED),
+    requestElevation: () => import_electron.ipcRenderer.invoke(IPC.APP_REQUEST_ELEVATION),
+    smokePing: () => import_electron.ipcRenderer.invoke(IPC.APP_SMOKE_PING)
+  },
+  metrics: {
+    getLatest: () => import_electron.ipcRenderer.invoke(IPC.METRICS_GET_LATEST),
+    setIntervalMs: (ms) => import_electron.ipcRenderer.invoke(IPC.METRICS_SET_INTERVAL, ms),
+    onUpdate: (cb) => subscribe(IPC.METRICS_UPDATE, cb)
+  },
+  system: {
+    getOverview: () => import_electron.ipcRenderer.invoke(IPC.SYSTEM_OVERVIEW),
+    getBios: () => import_electron.ipcRenderer.invoke(IPC.SYSTEM_BIOS),
+    getMemorySlots: () => import_electron.ipcRenderer.invoke(IPC.SYSTEM_MEMORY_SLOTS),
+    getBatteryInfo: () => import_electron.ipcRenderer.invoke(IPC.SYSTEM_BATTERY),
+    getDisplays: () => import_electron.ipcRenderer.invoke(IPC.SYSTEM_DISPLAYS),
+    getHardwareLog: () => import_electron.ipcRenderer.invoke(IPC.SYSTEM_HARDWARE_LOG),
+    getUpgradeItems: () => import_electron.ipcRenderer.invoke(IPC.SYSTEM_UPGRADE_ITEMS),
+    getWin11Checks: () => import_electron.ipcRenderer.invoke(IPC.SYSTEM_WIN11_CHECKS),
+    rebootToFirmware: () => import_electron.ipcRenderer.invoke(IPC.SYSTEM_REBOOT_FIRMWARE)
+  },
+  thermal: {
+    getSnapshot: () => import_electron.ipcRenderer.invoke(IPC.THERMAL_SNAPSHOT)
+  },
+  perf: {
+    getProcesses: () => import_electron.ipcRenderer.invoke(IPC.PERF_PROCESSES),
+    killProcess: (pid) => import_electron.ipcRenderer.invoke(IPC.PERF_PROCESS_KILL, pid),
+    getHardwareSpecs: () => import_electron.ipcRenderer.invoke(IPC.PERF_HARDWARE_SPECS),
+    getAppHistory: () => import_electron.ipcRenderer.invoke(IPC.PERF_APP_HISTORY),
+    getScreenTime: () => import_electron.ipcRenderer.invoke(IPC.PERF_SCREEN_TIME),
+    getStartup: () => import_electron.ipcRenderer.invoke(IPC.PERF_STARTUP),
+    toggleStartup: (id, enabled) => import_electron.ipcRenderer.invoke(IPC.PERF_STARTUP_TOGGLE, id, enabled),
+    getUsers: () => import_electron.ipcRenderer.invoke(IPC.PERF_USERS),
+    disconnectUser: (sid) => import_electron.ipcRenderer.invoke(IPC.PERF_USER_DISCONNECT, sid),
+    getServices: () => import_electron.ipcRenderer.invoke(IPC.PERF_SERVICES),
+    serviceAction: (name, action) => import_electron.ipcRenderer.invoke(IPC.PERF_SERVICE_ACTION, name, action),
+    setServiceStartup: (name, st) => import_electron.ipcRenderer.invoke(IPC.PERF_SERVICE_STARTUP, name, st)
+  },
+  storage: {
+    getDrives: () => import_electron.ipcRenderer.invoke(IPC.STORAGE_DRIVES),
+    startAnalyze: (rootPath) => import_electron.ipcRenderer.invoke(IPC.STORAGE_ANALYZE_START, rootPath),
+    cancelAnalyze: (scanId) => import_electron.ipcRenderer.invoke(IPC.STORAGE_ANALYZE_CANCEL, scanId),
+    onAnalyzeProgress: (cb) => subscribe(IPC.STORAGE_ANALYZE_PROGRESS, cb),
+    getLastAnalyzeResult: () => import_electron.ipcRenderer.invoke(IPC.STORAGE_ANALYZE_RESULT),
+    getBreakdown: () => import_electron.ipcRenderer.invoke(IPC.STORAGE_BREAKDOWN),
+    getLargestFolders: () => import_electron.ipcRenderer.invoke(IPC.STORAGE_LARGEST_FOLDERS),
+    getHistory30Days: () => import_electron.ipcRenderer.invoke(IPC.STORAGE_HISTORY_30D),
+    getForecast: (horizonDays) => import_electron.ipcRenderer.invoke(IPC.STORAGE_FORECAST, horizonDays),
+    scanJunk: () => import_electron.ipcRenderer.invoke(IPC.STORAGE_JUNK_SCAN),
+    cleanJunk: (ids, permanent) => import_electron.ipcRenderer.invoke(IPC.STORAGE_JUNK_CLEAN, ids, permanent),
+    startDuplicateScan: (rootPath, minBytes) => import_electron.ipcRenderer.invoke(IPC.STORAGE_DUP_SCAN_START, rootPath, minBytes),
+    cancelDuplicateScan: (scanId) => import_electron.ipcRenderer.invoke(IPC.STORAGE_DUP_SCAN_CANCEL, scanId),
+    onDuplicateProgress: (cb) => subscribe(IPC.STORAGE_DUP_PROGRESS, cb),
+    getDevCaches: (rootPath) => import_electron.ipcRenderer.invoke(IPC.STORAGE_DEV_CACHES, rootPath),
+    listRecycleBin: () => import_electron.ipcRenderer.invoke(IPC.STORAGE_RECYCLE_LIST),
+    emptyRecycleBin: () => import_electron.ipcRenderer.invoke(IPC.STORAGE_RECYCLE_EMPTY),
+    scanLeftovers: () => import_electron.ipcRenderer.invoke(IPC.STORAGE_LEFTOVERS_SCAN),
+    cleanLeftovers: (ids, backup) => import_electron.ipcRenderer.invoke(IPC.STORAGE_LEFTOVERS_CLEAN, ids, backup)
+  },
+  files: {
+    getQuickAccess: () => import_electron.ipcRenderer.invoke(IPC.FILES_QUICK_ACCESS),
+    getRecentFiles: (limit) => import_electron.ipcRenderer.invoke(IPC.FILES_RECENT, limit),
+    list: (folderPath, includeHidden) => import_electron.ipcRenderer.invoke(IPC.FILES_LIST, folderPath, includeHidden),
+    mkdir: (parentPath, name) => import_electron.ipcRenderer.invoke(IPC.FILES_MKDIR, parentPath, name),
+    rename: (targetPath, newName) => import_electron.ipcRenderer.invoke(IPC.FILES_RENAME, targetPath, newName),
+    startCopy: (sources, dest, verify) => import_electron.ipcRenderer.invoke(IPC.FILES_COPY_START, sources, dest, verify),
+    startMove: (sources, dest, verify) => import_electron.ipcRenderer.invoke(IPC.FILES_MOVE_START, sources, dest, verify),
+    cancelTransfer: (jobId) => import_electron.ipcRenderer.invoke(IPC.FILES_TRANSFER_CANCEL, jobId),
+    onTransferProgress: (cb) => subscribe(IPC.FILES_TRANSFER_PROGRESS, cb),
+    trash: (paths) => import_electron.ipcRenderer.invoke(IPC.FILES_TRASH, paths),
+    deletePermanent: (paths) => import_electron.ipcRenderer.invoke(IPC.FILES_DELETE_PERMANENT, paths),
+    openPath: (p) => import_electron.ipcRenderer.invoke(IPC.FILES_OPEN, p),
+    revealInExplorer: (p) => import_electron.ipcRenderer.invoke(IPC.FILES_REVEAL, p),
+    pickFolder: (t) => import_electron.ipcRenderer.invoke(IPC.FILES_PICK_FOLDER, t),
+    pickFile: (t) => import_electron.ipcRenderer.invoke(IPC.FILES_PICK_FILE, t),
+    computeHash: (p, algo) => import_electron.ipcRenderer.invoke(IPC.FILES_HASH, p, algo),
+    testArchive: (p) => import_electron.ipcRenderer.invoke(IPC.FILES_ARCHIVE_TEST, p),
+    startSearch: (root, q, opts) => import_electron.ipcRenderer.invoke(IPC.FILES_SEARCH_START, root, q, opts),
+    cancelSearch: (scanId) => import_electron.ipcRenderer.invoke(IPC.FILES_SEARCH_CANCEL, scanId),
+    onSearchResult: (cb) => subscribe(IPC.FILES_SEARCH_RESULT, cb),
+    getSavedSearches: () => import_electron.ipcRenderer.invoke(IPC.FILES_SAVED_SEARCHES_GET),
+    saveSavedSearches: (items) => import_electron.ipcRenderer.invoke(IPC.FILES_SAVED_SEARCHES_SAVE, items),
+    getTags: () => import_electron.ipcRenderer.invoke(IPC.FILES_TAGS_GET),
+    getCollections: () => import_electron.ipcRenderer.invoke(IPC.FILES_COLLECTIONS_GET),
+    getArrangeRules: () => import_electron.ipcRenderer.invoke(IPC.FILES_ARRANGE_RULES_GET),
+    saveArrangeRules: (rules) => import_electron.ipcRenderer.invoke(IPC.FILES_ARRANGE_RULES_SAVE, rules),
+    previewArrange: (rules) => import_electron.ipcRenderer.invoke(IPC.FILES_ARRANGE_PREVIEW, rules),
+    applyArrange: (moves) => import_electron.ipcRenderer.invoke(IPC.FILES_ARRANGE_APPLY, moves),
+    undoArrange: (batchId) => import_electron.ipcRenderer.invoke(IPC.FILES_ARRANGE_UNDO, batchId),
+    getArrangeHistory: () => import_electron.ipcRenderer.invoke(IPC.FILES_ARRANGE_HISTORY)
+  },
+  downloads: {
+    list: () => import_electron.ipcRenderer.invoke(IPC.DOWNLOADS_LIST),
+    getSettings: () => import_electron.ipcRenderer.invoke(IPC.DOWNLOADS_SETTINGS_GET),
+    saveSettings: (s) => import_electron.ipcRenderer.invoke(IPC.DOWNLOADS_SETTINGS_SAVE, s),
+    add: (input) => import_electron.ipcRenderer.invoke(IPC.DOWNLOADS_ADD, input),
+    action: (id, action, del) => import_electron.ipcRenderer.invoke(IPC.DOWNLOADS_ACTION, id, action, del),
+    onUpdate: (cb) => subscribe(IPC.DOWNLOADS_UPDATE, cb)
+  },
+  apps: {
+    getInstalled: () => import_electron.ipcRenderer.invoke(IPC.APPS_INSTALLED),
+    getUpdates: () => import_electron.ipcRenderer.invoke(IPC.APPS_UPDATES),
+    uninstall: (id, name) => import_electron.ipcRenderer.invoke(IPC.APPS_UNINSTALL, id, name),
+    getDebloatList: () => import_electron.ipcRenderer.invoke(IPC.APPS_DEBLOAT_LIST),
+    removeDebloat: (pkgs) => import_electron.ipcRenderer.invoke(IPC.APPS_DEBLOAT_REMOVE, pkgs)
+  },
+  network: {
+    getConnections: () => import_electron.ipcRenderer.invoke(IPC.NET_CONNECTIONS),
+    getFirewallRules: () => import_electron.ipcRenderer.invoke(IPC.NET_FIREWALL_LIST),
+    toggleFirewallRule: (name, enabled) => import_electron.ipcRenderer.invoke(IPC.NET_FIREWALL_TOGGLE, name, enabled),
+    addFirewallRule: (rule) => import_electron.ipcRenderer.invoke(IPC.NET_FIREWALL_ADD, rule),
+    getUsage: () => import_electron.ipcRenderer.invoke(IPC.NET_USAGE),
+    getDataLimit: () => import_electron.ipcRenderer.invoke(IPC.NET_DATA_LIMIT_GET),
+    saveDataLimit: (cfg) => import_electron.ipcRenderer.invoke(IPC.NET_DATA_LIMIT_SAVE, cfg),
+    resetDataLimit: () => import_electron.ipcRenderer.invoke(IPC.NET_DATA_LIMIT_RESET),
+    runSpeedTest: () => import_electron.ipcRenderer.invoke(IPC.NET_SPEED_TEST),
+    getUptime: () => import_electron.ipcRenderer.invoke(IPC.NET_UPTIME),
+    pingOnce: (host) => import_electron.ipcRenderer.invoke(IPC.NET_PING_ONCE, host),
+    getTelemetryList: () => import_electron.ipcRenderer.invoke(IPC.NET_TELEMETRY_LIST)
+  },
+  security: {
+    getStartupAudit: () => import_electron.ipcRenderer.invoke(IPC.SEC_STARTUP_AUDIT),
+    getPermissions: () => import_electron.ipcRenderer.invoke(IPC.SEC_PERMISSIONS),
+    getUsbDevices: () => import_electron.ipcRenderer.invoke(IPC.SEC_USB_LIST),
+    ejectUsb: (devicePath) => import_electron.ipcRenderer.invoke(IPC.SEC_USB_EJECT, devicePath),
+    getVaults: () => import_electron.ipcRenderer.invoke(IPC.SEC_VAULTS_LIST),
+    createVault: (name, folder, pw) => import_electron.ipcRenderer.invoke(IPC.SEC_VAULT_CREATE, name, folder, pw),
+    toggleVaultLock: (id, pw) => import_electron.ipcRenderer.invoke(IPC.SEC_VAULT_LOCK, id, pw),
+    checkIntegrity: (fp, algo, exp) => import_electron.ipcRenderer.invoke(IPC.SEC_INTEGRITY_CHECK, fp, algo, exp),
+    getIntegrityHistory: () => import_electron.ipcRenderer.invoke(IPC.SEC_INTEGRITY_HISTORY)
+  },
+  automation: {
+    getRules: () => import_electron.ipcRenderer.invoke(IPC.AUTO_RULES_GET),
+    saveRules: (r) => import_electron.ipcRenderer.invoke(IPC.AUTO_RULES_SAVE, r),
+    getMaintenance: () => import_electron.ipcRenderer.invoke(IPC.AUTO_MAINTENANCE_GET),
+    saveMaintenance: (cfg) => import_electron.ipcRenderer.invoke(IPC.AUTO_MAINTENANCE_SAVE, cfg),
+    runMaintenanceNow: () => import_electron.ipcRenderer.invoke(IPC.AUTO_MAINTENANCE_RUN),
+    getProfiles: () => import_electron.ipcRenderer.invoke(IPC.AUTO_PROFILES_GET),
+    activateProfile: (id) => import_electron.ipcRenderer.invoke(IPC.AUTO_PROFILE_ACTIVATE, id),
+    getAlertThresholds: () => import_electron.ipcRenderer.invoke(IPC.AUTO_ALERTS_GET),
+    saveAlertThresholds: (r) => import_electron.ipcRenderer.invoke(IPC.AUTO_ALERTS_SAVE, r),
+    getAlerts: () => import_electron.ipcRenderer.invoke(IPC.AUTO_ALERTS_LIST)
+  },
+  reports: {
+    getActionLog: () => import_electron.ipcRenderer.invoke(IPC.REPORTS_ACTIONS_LIST),
+    appendActionLog: (entry) => import_electron.ipcRenderer.invoke(IPC.REPORTS_ACTIONS_ADD, entry),
+    undoAction: (id) => import_electron.ipcRenderer.invoke(IPC.REPORTS_ACTIONS_UNDO, id),
+    exportReport: (fmt) => import_electron.ipcRenderer.invoke(IPC.REPORTS_EXPORT, fmt)
+  },
+  widgets: {
+    getSnapshot: () => import_electron.ipcRenderer.invoke(IPC.WIDGETS_SNAPSHOT),
+    getLayout: () => import_electron.ipcRenderer.invoke(IPC.WIDGETS_LAYOUT_GET),
+    saveLayout: (l) => import_electron.ipcRenderer.invoke(IPC.WIDGETS_LAYOUT_SAVE, l)
+  },
+  settings: {
+    getAll: () => import_electron.ipcRenderer.invoke(IPC.SETTINGS_GET),
+    set: (key, value) => import_electron.ipcRenderer.invoke(IPC.SETTINGS_SET, key, value),
+    reset: () => import_electron.ipcRenderer.invoke(IPC.SETTINGS_RESET)
+  }
+};
+import_electron.contextBridge.exposeInMainWorld("api", api);
+//# sourceMappingURL=preload.cjs.map

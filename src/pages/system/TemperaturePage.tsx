@@ -204,20 +204,19 @@ export function TemperaturePage() {
         setSnapshot(snap);
         setThresholds(alertRows);
         setLiveFans(snap.fans);
-        const byKey = Object.fromEntries(snap.sensors.map((s) => [s.key, s])) as Record<
-          'cpu' | 'gpu' | 'ssd' | 'battery',
-          ThermalSensorSpec
+        const byKey = Object.fromEntries(snap.sensors.map((s) => [s.key, s])) as Partial<
+          Record<'cpu' | 'gpu' | 'ssd' | 'battery', ThermalSensorSpec>
         >;
         setLiveTemps({
-          cpu: byKey.cpu.currentC,
-          gpu: byKey.gpu.currentC,
-          ssd: byKey.ssd.currentC,
-          battery: byKey.battery.currentC,
+          cpu: byKey.cpu?.currentC ?? 0,
+          gpu: byKey.gpu?.currentC ?? 0,
+          ssd: byKey.ssd?.currentC ?? 0,
+          battery: byKey.battery?.currentC ?? 0,
         });
         setSeries({
-          cpu: byKey.cpu.history60s ?? [byKey.cpu.currentC],
-          gpu: byKey.gpu.history60s ?? [byKey.gpu.currentC],
-          ssd: byKey.ssd.history60s ?? [byKey.ssd.currentC],
+          cpu: byKey.cpu?.history60s ?? (byKey.cpu ? [byKey.cpu.currentC] : []),
+          gpu: byKey.gpu?.history60s ?? (byKey.gpu ? [byKey.gpu.currentC] : []),
+          ssd: byKey.ssd?.history60s ?? (byKey.ssd ? [byKey.ssd.currentC] : []),
         });
         setLoading(false);
       },
@@ -227,48 +226,39 @@ export function TemperaturePage() {
     };
   }, []);
 
-  // Simulated 1-second live temperature & fan updates derived from loaded snapshot
+  // Poll real thermal snapshot every 5 seconds inside the desktop app
   useEffect(() => {
-    if (!snapshot) return;
-    const bases = Object.fromEntries(snapshot.sensors.map((s) => [s.key, s.currentC])) as Record<
-      'cpu' | 'gpu' | 'ssd' | 'battery',
-      number
-    >;
-
+    if (!snapshot || snapshot.sensors.length === 0) return;
+    let active = true;
     const timer = window.setInterval(() => {
-      const jitter = (val: number, base: number, spread: number, min: number, max: number) => {
-        const pull = (base - val) * 0.22;
-        const delta = (Math.random() - 0.5) * spread + pull;
-        return Math.round(Math.min(max, Math.max(min, val + delta)));
-      };
+      thermalApi
+        .getSnapshot()
+        .then((nextSnap) => {
+          if (!active || nextSnap.sensors.length === 0) return;
+          const byKey = Object.fromEntries(nextSnap.sensors.map((s) => [s.key, s])) as Partial<
+            Record<'cpu' | 'gpu' | 'ssd' | 'battery', ThermalSensorSpec>
+          >;
+          const next = {
+            cpu: byKey.cpu?.currentC ?? 0,
+            gpu: byKey.gpu?.currentC ?? 0,
+            ssd: byKey.ssd?.currentC ?? 0,
+            battery: byKey.battery?.currentC ?? 0,
+          };
+          setLiveTemps(next);
+          setLiveFans(nextSnap.fans);
+          setSeries((s) => ({
+            cpu: next.cpu ? [...s.cpu.slice(-59), next.cpu] : s.cpu,
+            gpu: next.gpu ? [...s.gpu.slice(-59), next.gpu] : s.gpu,
+            ssd: next.ssd ? [...s.ssd.slice(-59), next.ssd] : s.ssd,
+          }));
+        })
+        .catch(() => undefined);
+    }, 5000);
 
-      setLiveTemps((prev) => {
-        const next = {
-          cpu: jitter(prev.cpu, bases.cpu, 3.2, 32, 98),
-          gpu: jitter(prev.gpu, bases.gpu, 2.4, 30, 92),
-          ssd: jitter(prev.ssd, bases.ssd, 1.4, 28, 72),
-          battery: jitter(prev.battery, bases.battery, 0.8, 24, 52),
-        };
-        setSeries((s) => ({
-          cpu: [...s.cpu.slice(-59), next.cpu],
-          gpu: [...s.gpu.slice(-59), next.gpu],
-          ssd: [...s.ssd.slice(-59), next.ssd],
-        }));
-        return next;
-      });
-
-      setLiveFans((prev) =>
-        prev.map((fan, i) => {
-          const baseRpm = snapshot.fans[i]?.rpm ?? fan.rpm;
-          const nextRpm = Math.round(
-            Math.min(fan.maxRpm, Math.max(600, fan.rpm + (Math.random() - 0.5) * 140 + (baseRpm - fan.rpm) * 0.2)),
-          );
-          return { ...fan, rpm: nextRpm };
-        }),
-      );
-    }, 1000);
-
-    return () => window.clearInterval(timer);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
   }, [snapshot]);
 
   const cpuLimit = useMemo(() => {

@@ -1,12 +1,15 @@
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { File as FileIcon, Folder } from 'lucide-react';
 import { Card, SegmentedControl } from '../../../components/ui';
+import { filesApi } from '../../../api/files';
+import { storageApi } from '../../../api/storage';
 import { FILE_TYPE_COLORS } from '../../../lib/personalizationOptions';
+import { formatBytes } from '../../../lib/format';
 import { usePersonalizationStore } from '../../../store/personalization';
+import type { DriveInfo, FileEntry } from '../../../types';
 
 type View = 'desktop' | 'lock';
 
-const FILES = ['notes.txt', 'photo.png', 'clip.mp4', 'backup.zip'];
 const ROW_HEIGHT: Record<string, number> = { compact: 20, normal: 26, spacious: 34 };
 
 const FIT: Record<string, CSSProperties> = {
@@ -17,9 +20,28 @@ const FIT: Record<string, CSSProperties> = {
   center: { backgroundSize: 'auto', backgroundRepeat: 'no-repeat', backgroundPosition: 'center' },
 };
 
+function formatClock(d: Date) {
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+}
+
+function formatWeekday(d: Date) {
+  return d.toLocaleDateString([], { weekday: 'long' });
+}
+
 export function PreviewPane() {
   const s = usePersonalizationStore((st) => st.settings);
   const [view, setView] = useState<View>('desktop');
+  const [files, setFiles] = useState<FileEntry[]>([]);
+  const [drive, setDrive] = useState<DriveInfo | null>(null);
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    filesApi.listFiles().then((list) => setFiles(list.filter((item) => !item.isDir).slice(0, 4)));
+    storageApi.getDrive('c').then(setDrive);
+    const id = window.setInterval(() => setNow(new Date()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+
   const { background: b, colors: c, layout: l, fonts: f, icons: ic, effects: e, fileDisplay: fd } = s;
 
   const dark =
@@ -49,9 +71,10 @@ export function PreviewPane() {
   const rowH = ROW_HEIGHT[l.rowHeight] ?? 26;
   const iconPx = Math.round(l.iconSize * 0.55);
   const sidebarPx = Math.round(l.sidebarWidth * 0.3);
-  const units = fd.sizeUnits === 'KiB' ? 'KiB' : 'KB';
   const name = (n: string) => (fd.showExtensions ? n : n.replace(/\.[^.]+$/, ''));
   const accent = c.accent;
+  const storagePct = drive && drive.totalBytes > 0 ? Math.round((drive.usedBytes / drive.totalBytes) * 100) : null;
+  const sidebarItems = ['Home', 'Files', drive ? `Disk ${drive.letter}` : 'Disk'];
 
   return (
     <Card padding="sm" className="space-y-3">
@@ -106,7 +129,7 @@ export function PreviewPane() {
                     [l.sidebarSide === 'right' ? 'borderLeft' : 'borderRight']: `1px solid ${border}`,
                   }}
                 >
-                  {['Home', 'Documents', 'Disk'].map((n) => (
+                  {sidebarItems.map((n) => (
                     <div key={n} className="truncate" style={{ color: muted }}>
                       {n}
                     </div>
@@ -116,39 +139,45 @@ export function PreviewPane() {
                   <div className="overflow-hidden">
                     <div className="flex items-center gap-1.5" style={{ height: rowH }}>
                       <Folder size={iconPx} style={{ color: targetOn('folder') ? accent : ic.folderColor }} />
-                      <span className="truncate">Documents</span>
+                      <span className="truncate">Files</span>
                     </div>
-                    {FILES.map((n, i) => {
-                      const selected = i === 1;
-                      const color = ic.fileTypeColors[FILE_TYPE_COLORS[i % FILE_TYPE_COLORS.length].key] ?? '#9ca3af';
-                      return (
-                        <div
-                          key={n}
-                          className="flex items-center gap-1.5 px-1"
-                          style={{
-                            height: rowH,
-                            background: selected
-                              ? targetOn('select')
-                                ? `color-mix(in srgb, ${accent} 24%, transparent)`
-                                : p.raised
-                              : undefined,
-                            borderLeft: selected && targetOn('select') ? `2px solid ${accent}` : '2px solid transparent',
-                          }}
-                        >
-                          <FileIcon size={iconPx} style={{ color }} />
-                          <span className="min-w-0 flex-1 truncate">{name(n)}</span>
-                          <span style={{ color: muted }}>{12 + i * 7} {units}</span>
-                        </div>
-                      );
-                    })}
+                    {files.length === 0 ? (
+                      <div className="px-1 py-1" style={{ color: muted }}>No files</div>
+                    ) : (
+                      files.map((item, i) => {
+                        const selected = i === 1;
+                        const color = ic.fileTypeColors[FILE_TYPE_COLORS[i % FILE_TYPE_COLORS.length].key] ?? '#9ca3af';
+                        return (
+                          <div
+                            key={item.id}
+                            className="flex items-center gap-1.5 px-1"
+                            style={{
+                              height: rowH,
+                              background: selected
+                                ? targetOn('select')
+                                  ? `color-mix(in srgb, ${accent} 24%, transparent)`
+                                  : p.raised
+                                : undefined,
+                              borderLeft: selected && targetOn('select') ? `2px solid ${accent}` : '2px solid transparent',
+                            }}
+                          >
+                            <FileIcon size={iconPx} style={{ color }} />
+                            <span className="min-w-0 flex-1 truncate">{name(item.name)}</span>
+                            <span style={{ color: muted }}>
+                              {formatBytes(item.sizeBytes, 0)}
+                            </span>
+                          </div>
+                        );
+                      })
+                    )}
                   </div>
                   <div>
                     <div className="flex justify-between" style={{ color: muted }}>
                       <span>Storage</span>
-                      <span>64%</span>
+                      <span>{storagePct !== null ? `${storagePct}%` : '—'}</span>
                     </div>
                     <div className="mt-1 h-1" style={{ background: border }}>
-                      <div className="h-full" style={{ width: '64%', background: targetOn('progress') ? accent : muted }} />
+                      <div className="h-full" style={{ width: `${storagePct ?? 0}%`, background: targetOn('progress') ? accent : muted }} />
                     </div>
                   </div>
                 </div>
@@ -166,9 +195,9 @@ export function PreviewPane() {
               }
             />
             <div className="absolute inset-0 flex flex-col items-center justify-center" style={{ color: s.background.lockScreenImage ? '#fff' : text, fontFamily: `${f.uiFont}, sans-serif` }}>
-              <div style={{ fontSize: 36, lineHeight: 1 }}>09:41</div>
+              <div style={{ fontSize: 36, lineHeight: 1 }}>{formatClock(now)}</div>
               <div className="mt-1" style={{ fontSize: (11 * f.textScale) / 100 }}>
-                {s.background.lockScreenImage ? 'Sunday' : 'No lock screen image'}
+                {s.background.lockScreenImage ? formatWeekday(now) : 'No lock screen image'}
               </div>
             </div>
           </>

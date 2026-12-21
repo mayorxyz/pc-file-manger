@@ -1,0 +1,39 @@
+appId: com.diskpilot.app
+productName: DiskPilot
+copyright: Copyright © DiskPilot
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - build/icon.png
+  - package.json
+  - node_modules/systeminformation/**/*
+  - node_modules/electron-store/**/*
+
+asar: true
+
+win:
+  icon: build/icon.png
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+  artifactName: DiskPilot-${version}-${arch}-${target}.${ext}
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: DiskPilot
+
+portable:
+  artifactName: DiskPilot-${version}-x64-portable.exe

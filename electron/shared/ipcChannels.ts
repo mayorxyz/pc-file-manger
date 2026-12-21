@@ -1,0 +1,162 @@
+export const IPC = {
+  // Meta & environment
+  APP_INFO: 'app:info',
+  APP_LOG_LIST: 'app:logs',
+  APP_IS_ELEVATED: 'app:isElevated',
+  APP_REQUEST_ELEVATION: 'app:requestElevation',
+  APP_SMOKE_PING: 'app:smokePing',
+
+  // Live metrics push channel
+  METRICS_UPDATE: 'metrics:update',
+  METRICS_GET_LATEST: 'metrics:getLatest',
+  METRICS_SET_INTERVAL: 'metrics:setInterval',
+
+  // System info
+  SYSTEM_OVERVIEW: 'system:overview',
+  SYSTEM_BIOS: 'system:bios',
+  SYSTEM_MEMORY_SLOTS: 'system:memorySlots',
+  SYSTEM_BATTERY: 'system:battery',
+  SYSTEM_DISPLAYS: 'system:displays',
+  SYSTEM_HARDWARE_LOG: 'system:hardwareLog',
+  SYSTEM_UPGRADE_ITEMS: 'system:upgradeItems',
+  SYSTEM_WIN11_CHECKS: 'system:win11Checks',
+  SYSTEM_REBOOT_FIRMWARE: 'system:rebootFirmware',
+
+  // Thermal
+  THERMAL_SNAPSHOT: 'thermal:snapshot',
+
+  // Performance / Processes
+  PERF_PROCESSES: 'perf:processes',
+  PERF_PROCESS_KILL: 'perf:processKill',
+  PERF_HARDWARE_SPECS: 'perf:hardwareSpecs',
+  PERF_APP_HISTORY: 'perf:appHistory',
+  PERF_SCREEN_TIME: 'perf:screenTime',
+  PERF_STARTUP: 'perf:startup',
+  PERF_STARTUP_TOGGLE: 'perf:startupToggle',
+  PERF_USERS: 'perf:users',
+  PERF_USER_DISCONNECT: 'perf:userDisconnect',
+  PERF_SERVICES: 'perf:services',
+  PERF_SERVICE_ACTION: 'perf:serviceAction',
+  PERF_SERVICE_STARTUP: 'perf:serviceStartup',
+
+  // Storage
+  STORAGE_DRIVES: 'storage:drives',
+  STORAGE_ANALYZE_START: 'storage:analyzeStart',
+  STORAGE_ANALYZE_CANCEL: 'storage:analyzeCancel',
+  STORAGE_ANALYZE_PROGRESS: 'storage:analyzeProgress',
+  STORAGE_ANALYZE_RESULT: 'storage:analyzeResult',
+  STORAGE_BREAKDOWN: 'storage:breakdown',
+  STORAGE_LARGEST_FOLDERS: 'storage:largestFolders',
+  STORAGE_HISTORY_30D: 'storage:history30d',
+  STORAGE_FORECAST: 'storage:forecast',
+  STORAGE_JUNK_SCAN: 'storage:junkScan',
+  STORAGE_JUNK_CLEAN: 'storage:junkClean',
+  STORAGE_DUP_SCAN_START: 'storage:dupScanStart',
+  STORAGE_DUP_SCAN_CANCEL: 'storage:dupScanCancel',
+  STORAGE_DUP_PROGRESS: 'storage:dupProgress',
+  STORAGE_DEV_CACHES: 'storage:devCaches',
+  STORAGE_RECYCLE_LIST: 'storage:recycleList',
+  STORAGE_RECYCLE_EMPTY: 'storage:recycleEmpty',
+  STORAGE_LEFTOVERS_SCAN: 'storage:leftoversScan',
+  STORAGE_LEFTOVERS_CLEAN: 'storage:leftoversClean',
+
+  // Files
+  FILES_QUICK_ACCESS: 'files:quickAccess',
+  FILES_RECENT: 'files:recent',
+  FILES_LIST: 'files:list',
+  FILES_MKDIR: 'files:mkdir',
+  FILES_RENAME: 'files:rename',
+  FILES_COPY_START: 'files:copyStart',
+  FILES_MOVE_START: 'files:moveStart',
+  FILES_TRANSFER_CANCEL: 'files:transferCancel',
+  FILES_TRANSFER_PROGRESS: 'files:transferProgress',
+  FILES_TRASH: 'files:trash',
+  FILES_DELETE_PERMANENT: 'files:deletePermanent',
+  FILES_OPEN: 'files:open',
+  FILES_REVEAL: 'files:reveal',
+  FILES_PICK_FOLDER: 'files:pickFolder',
+  FILES_PICK_FILE: 'files:pickFile',
+  FILES_HASH: 'files:hash',
+  FILES_ARCHIVE_TEST: 'files:archiveTest',
+  FILES_SEARCH_START: 'files:searchStart',
+  FILES_SEARCH_CANCEL: 'files:searchCancel',
+  FILES_SEARCH_RESULT: 'files:searchResult',
+  FILES_SAVED_SEARCHES_GET: 'files:savedSearchesGet',
+  FILES_SAVED_SEARCHES_SAVE: 'files:savedSearchesSave',
+  FILES_TAGS_GET: 'files:tagsGet',
+  FILES_COLLECTIONS_GET: 'files:collectionsGet',
+  FILES_ARRANGE_RULES_GET: 'files:arrangeRulesGet',
+  FILES_ARRANGE_RULES_SAVE: 'files:arrangeRulesSave',
+  FILES_ARRANGE_PREVIEW: 'files:arrangePreview',
+  FILES_ARRANGE_APPLY: 'files:arrangeApply',
+  FILES_ARRANGE_UNDO: 'files:arrangeUndo',
+  FILES_ARRANGE_HISTORY: 'files:arrangeHistory',
+
+  // Downloads
+  DOWNLOADS_LIST: 'downloads:list',
+  DOWNLOADS_SETTINGS_GET: 'downloads:settingsGet',
+  DOWNLOADS_SETTINGS_SAVE: 'downloads:settingsSave',
+  DOWNLOADS_ADD: 'downloads:add',
+  DOWNLOADS_ACTION: 'downloads:action',
+  DOWNLOADS_UPDATE: 'downloads:update',
+
+  // Apps
+  APPS_INSTALLED: 'apps:installed',
+  APPS_UPDATES: 'apps:updates',
+  APPS_UNINSTALL: 'apps:uninstall',
+  APPS_DEBLOAT_LIST: 'apps:debloatList',
+  APPS_DEBLOAT_REMOVE: 'apps:debloatRemove',
+
+  // Network
+  NET_CONNECTIONS: 'net:connections',
+  NET_FIREWALL_LIST: 'net:firewallList',
+  NET_FIREWALL_TOGGLE: 'net:firewallToggle',
+  NET_FIREWALL_ADD: 'net:firewallAdd',
+  NET_USAGE: 'net:usage',
+  NET_DATA_LIMIT_GET: 'net:dataLimitGet',
+  NET_DATA_LIMIT_SAVE: 'net:dataLimitSave',
+  NET_DATA_LIMIT_RESET: 'net:dataLimitReset',
+  NET_SPEED_TEST: 'net:speedTest',
+  NET_UPTIME: 'net:uptime',
+  NET_PING_ONCE: 'net:pingOnce',
+  NET_TELEMETRY_LIST: 'net:telemetryList',
+
+  // Security
+  SEC_STARTUP_AUDIT: 'sec:startupAudit',
+  SEC_PERMISSIONS: 'sec:permissions',
+  SEC_USB_LIST: 'sec:usbList',
+  SEC_USB_EJECT: 'sec:usbEject',
+  SEC_VAULTS_LIST: 'sec:vaultsList',
+  SEC_VAULT_CREATE: 'sec:vaultCreate',
+  SEC_VAULT_LOCK: 'sec:vaultLock',
+  SEC_INTEGRITY_CHECK: 'sec:integrityCheck',
+  SEC_INTEGRITY_HISTORY: 'sec:integrityHistory',
+
+  // Automation
+  AUTO_RULES_GET: 'auto:rulesGet',
+  AUTO_RULES_SAVE: 'auto:rulesSave',
+  AUTO_MAINTENANCE_GET: 'auto:maintenanceGet',
+  AUTO_MAINTENANCE_SAVE: 'auto:maintenanceSave',
+  AUTO_MAINTENANCE_RUN: 'auto:maintenanceRun',
+  AUTO_PROFILES_GET: 'auto:profilesGet',
+  AUTO_PROFILE_ACTIVATE: 'auto:profileActivate',
+  AUTO_ALERTS_GET: 'auto:alertsGet',
+  AUTO_ALERTS_LIST: 'auto:alertsList',
+  AUTO_ALERTS_SAVE: 'auto:alertsSave',
+
+  // Reports
+  REPORTS_ACTIONS_LIST: 'reports:actionsList',
+  REPORTS_ACTIONS_ADD: 'reports:actionsAdd',
+  REPORTS_ACTIONS_UNDO: 'reports:actionsUndo',
+  REPORTS_EXPORT: 'reports:export',
+
+  // Widgets
+  WIDGETS_SNAPSHOT: 'widgets:snapshot',
+  WIDGETS_LAYOUT_GET: 'widgets:layoutGet',
+  WIDGETS_LAYOUT_SAVE: 'widgets:layoutSave',
+
+  // Settings
+  SETTINGS_GET: 'settings:get',
+  SETTINGS_SET: 'settings:set',
+  SETTINGS_RESET: 'settings:reset',
+} as const;

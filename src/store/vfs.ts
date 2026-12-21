@@ -1,13 +1,5 @@
 import { create } from 'zustand';
-import {
-  buildSeedNodes,
-  buildStressFolderNodes,
-  INITIAL_LOCATIONS,
-  INITIAL_RENAME_PRESETS,
-  INITIAL_TRANSFERS,
-} from '../mock/files/seed';
 import { getExt, joinWinPath, parentOfPath } from '../lib/path';
-import { useUiStore } from './ui';
 import type {
   ClipboardHistoryEntry,
   CloudSyncStatus,
@@ -18,7 +10,7 @@ import type {
   VfsSimulatedError,
   VfsTransferJob,
 } from '../types/vfs';
-import { GB, MB } from '../lib/format';
+import { GB } from '../lib/format';
 
 export interface PinnedBookmark {
   id: string;
@@ -127,7 +119,7 @@ const nowTime = () => {
 
 let opCounter = 1;
 const nextBatchId = () => `batch-${Date.now()}-${opCounter++}`;
-const nextId = (p: string) => `${p}-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+const nextId = (p: string) => `${p}-${Date.now()}-${opCounter++}`;
 
 function uniqueName(existingNames: Set<string>, desired: string): string {
   if (!existingNames.has(desired.toLowerCase())) return desired;
@@ -139,67 +131,14 @@ function uniqueName(existingNames: Set<string>, desired: string): string {
   return `${base} (${i})${ext}`;
 }
 
-function maybeSimulateError(path: string): VfsSimulatedError | null {
-  if (!useUiStore.getState().simulateErrors) return null;
-  if (Math.random() > 0.05) return null;
-  const pool: VfsSimulatedError[] = [
-    { code: 'E_BUSY', title: 'File in use', message: 'Another process currently holds a handle to this file.', path, retryable: true, needsAdmin: false },
-    { code: 'E_ACCESS', title: 'Access denied', message: 'Administrator privileges are required to modify this location.', path, retryable: true, needsAdmin: true },
-    { code: 'E_PATHLEN', title: 'Path too long', message: 'The destination path exceeds the 260-character Windows limit.', path, retryable: false, needsAdmin: false },
-    { code: 'E_DISKFULL', title: 'Disk full', message: 'There is not enough free space on the destination volume.', path, retryable: true, needsAdmin: false },
-  ];
-  return pool[Math.floor(Math.random() * pool.length)];
+function maybeSimulateError(_path: string): VfsSimulatedError | null {
+  return null;
 }
 
-const DEFAULT_PINNED: PinnedBookmark[] = [
-  { id: 'pin-desk', label: 'Desktop', path: 'C:\\Users\\Mayor\\Desktop' },
-  { id: 'pin-docs', label: 'Documents', path: 'C:\\Users\\Mayor\\Documents' },
-  { id: 'pin-down', label: 'Downloads', path: 'C:\\Users\\Mayor\\Downloads' },
-  { id: 'pin-pics', label: 'Pictures', path: 'C:\\Users\\Mayor\\Pictures' },
-  { id: 'pin-vids', label: 'Videos', path: 'C:\\Users\\Mayor\\Videos' },
-  { id: 'pin-music', label: 'Music', path: 'C:\\Users\\Mayor\\Music' },
-  { id: 'pin-proj', label: 'Projects', path: 'C:\\Users\\Mayor\\Projects' },
-];
-
-const DEFAULT_RECENT = [
-  'C:\\Users\\Mayor\\Documents\\release_notes_v2.md',
-  'C:\\Users\\Mayor\\Documents\\report.xlsx',
-  'C:\\Users\\Mayor\\Downloads\\project.zip',
-  'C:\\Users\\Mayor\\Documents\\inventory.csv',
-  'C:\\Users\\Mayor\\Videos\\video.mp4',
-];
-
-const DEFAULT_FREQUENT = [
-  'C:\\Users\\Mayor\\Downloads',
-  'C:\\Users\\Mayor\\Projects\\diskpilot',
-  'C:\\Users\\Mayor\\Documents\\Invoices',
-  'C:\\Users\\Mayor\\Pictures',
-];
-
-const INITIAL_HISTORY: VfsHistoryEntry[] = [
-  {
-    id: 'vh-seed-1',
-    batchId: 'seed-1',
-    timestamp: 'Today, 08:42',
-    operation: 'Compress',
-    label: 'Compressed 48 items → project.zip',
-    source: 'C:\\Users\\Mayor\\Projects\\diskpilot',
-    destination: 'C:\\Users\\Mayor\\Downloads\\project.zip',
-    sizeBytes: 184 * MB,
-    undoable: false,
-  },
-  {
-    id: 'vh-seed-2',
-    batchId: 'seed-2',
-    timestamp: 'Yesterday, 18:10',
-    operation: 'Copy',
-    label: 'Copied 12 files to D:\\Backup\\Documents',
-    source: 'C:\\Users\\Mayor\\Documents\\Backup',
-    destination: 'D:\\Backup\\Documents',
-    sizeBytes: 64 * MB,
-    undoable: false,
-  },
-];
+const DEFAULT_PINNED: PinnedBookmark[] = [];
+const DEFAULT_RECENT: string[] = [];
+const DEFAULT_FREQUENT: string[] = [];
+const INITIAL_HISTORY: VfsHistoryEntry[] = [];
 
 const COMPRESS_RATIO: Record<string, number> = {
   pdf: 0.42,
@@ -267,43 +206,39 @@ export const useVfsStore = create<VfsState>((set, get) => {
   };
 
   return {
-    nodes: buildSeedNodes(),
-    locations: INITIAL_LOCATIONS,
+    nodes: [],
+    locations: [],
     history: INITIAL_HISTORY,
     undoSnapshots: {},
     redoStack: [],
     redoSnapshots: {},
-    transfers: INITIAL_TRANSFERS,
+    transfers: [],
     clipboard: null,
     clipboardHistory: [],
     pinned: DEFAULT_PINNED,
     recentFiles: DEFAULT_RECENT,
     frequentFolders: DEFAULT_FREQUENT,
-    renamePresets: INITIAL_RENAME_PRESETS,
+    renamePresets: [],
     stressLoaded: false,
     mountedIsoPath: null,
-    phoneRecentTransfers: [
-      { id: 'pt-1', file: 'field_photos_dec.zip', size: 412 * MB, time: 'Today, 09:14' },
-    ],
+    phoneRecentTransfers: [],
 
     resetVfs: () =>
       set({
-        nodes: buildSeedNodes(),
-        locations: INITIAL_LOCATIONS,
+        nodes: [],
+        locations: [],
         history: INITIAL_HISTORY,
         undoSnapshots: {},
         redoStack: [],
         redoSnapshots: {},
-        transfers: INITIAL_TRANSFERS,
+        transfers: [],
         clipboard: null,
         stressLoaded: false,
         mountedIsoPath: null,
       }),
 
     loadStressFolder: () => {
-      if (get().stressLoaded) return;
-      const extra = buildStressFolderNodes();
-      set((s) => ({ nodes: [...s.nodes, ...extra], stressLoaded: true }));
+      set({ stressLoaded: true });
     },
 
     listChildren: (folderPath, includeHidden = false) => {
@@ -976,27 +911,9 @@ export const useVfsStore = create<VfsState>((set, get) => {
         return { transfers: copy };
       }),
 
-    tickTransfers: () =>
-      set((s) => ({
-        transfers: s.transfers.map((job) => {
-          if (job.status !== 'Running') return job;
-          // Never finish (or keep advancing) while destination conflicts are unresolved.
-          if (job.conflicts && job.conflicts.length > 0) {
-            return { ...job, status: 'Paused', speedMBs: 0, etaSec: 0 };
-          }
-          const speed = Math.max(38, Number((job.speedMBs + (Math.random() - 0.45) * 16).toFixed(1)));
-          const added = speed * 1000 * 1000 * 0.45;
-          const nextCopied = Math.min(job.totalBytes, job.copiedBytes + added);
-          const ratioDone = job.totalBytes > 0 ? nextCopied / job.totalBytes : 1;
-          const filesDone = Math.min(job.filesTotal, Math.max(job.filesDone, Math.round(ratioDone * job.filesTotal)));
-          const rem = Math.max(0, job.totalBytes - nextCopied);
-          const etaSec = rem > 0 ? Math.ceil(rem / (speed * 1000 * 1000)) : 0;
-          if (nextCopied >= job.totalBytes) {
-            return { ...job, copiedBytes: job.totalBytes, filesDone: job.filesTotal, currentFile: 'Completed', speedMBs: 0, etaSec: 0, status: 'Completed' };
-          }
-          return { ...job, copiedBytes: nextCopied, filesDone, speedMBs: speed, etaSec };
-        }),
-      })),
+    tickTransfers: () => {
+      // Real transfer progress is pushed from Electron transferWorker over IPC.
+    },
 
     resolveTransferConflicts: (id, decisions) =>
       set((s) => ({

@@ -144,23 +144,23 @@ export function LeftoversPage() {
   const runScan = () => {
     if (scanning) return;
     setScanning(true);
-    setScanProgress(8);
+    setScanProgress(25);
     setLastFreedBytes(null);
-    if (scanTimerRef.current !== null) window.clearInterval(scanTimerRef.current);
+    if (scanTimerRef.current !== null) {
+      window.clearInterval(scanTimerRef.current);
+      scanTimerRef.current = null;
+    }
 
-    let progress = 8;
-    scanTimerRef.current = window.setInterval(() => {
-      progress = Math.min(100, progress + 18 + Math.round(Math.random() * 14));
-      setScanProgress(progress);
-      if (progress >= 100) {
-        if (scanTimerRef.current !== null) {
-          window.clearInterval(scanTimerRef.current);
-          scanTimerRef.current = null;
-        }
+    leftoversApi
+      .scan()
+      .then((res) => {
+        setScanProgress(100);
         setScanning(false);
-        const allowed = allItems.filter(
+        const allowed = res.items.filter(
           (i) => !removedIds.has(i.id) && !isPathBlocked(i.path, blockedPaths),
         );
+        setGroups(res.groups);
+        setAllItems(res.items);
         setSelectedIds(new Set(allowed.filter((i) => i.risk === 'Safe').map((i) => i.id)));
         toast.success(
           'Scan complete',
@@ -168,14 +168,18 @@ export function LeftoversPage() {
         );
         addLogEntry({
           operation: 'Scan leftovers',
-          source: `${groups.length} removed apps checked`,
+          source: `${res.groups.length} removed apps checked`,
           destination: 'Results list',
           sizeBytes: allowed.reduce((s, i) => s + i.sizeBytes, 0),
           status: 'Completed',
           undoable: false,
         });
-      }
-    }, 180);
+      })
+      .catch((err) => {
+        setScanProgress(0);
+        setScanning(false);
+        toast.danger('Scan failed', err instanceof Error ? err.message : 'Desktop app required.');
+      });
   };
 
   const toggleItem = (id: string, checked: boolean) => {

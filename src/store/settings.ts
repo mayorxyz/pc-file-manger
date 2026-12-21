@@ -8,8 +8,8 @@ import type {
   WidgetsGlobalSettings,
 } from '../types';
 import type { FolderViewPrefs } from '../types/vfs';
-import { mockDefaultExclusions } from '../mock/settings';
-import { mockDefaultPlacedWidgets, mockDefaultWidgetsGlobal } from '../mock/widgets';
+import { DEFAULT_EXCLUSIONS, DEFAULT_WIDGETS_GLOBAL } from '../lib/catalog';
+import { getDesktopApi } from '../lib/desktop';
 
 const WIDGET_LAYOUT_KEY = 'dp_widgets_layout';
 const WIDGET_GLOBAL_KEY = 'dp_widgets_global';
@@ -24,7 +24,7 @@ function loadInitialWidgets(): PlacedWidgetConfig[] {
   } catch {
     // ignore storage errors
   }
-  return mockDefaultPlacedWidgets.map((w) => ({ ...w }));
+  return [];
 }
 
 function loadInitialWidgetGlobal(): WidgetsGlobalSettings {
@@ -33,28 +33,43 @@ function loadInitialWidgetGlobal(): WidgetsGlobalSettings {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') {
-        return { ...mockDefaultWidgetsGlobal, ...parsed };
+        return { ...DEFAULT_WIDGETS_GLOBAL, ...parsed };
       }
     }
   } catch {
     // ignore storage errors
   }
-  return { ...mockDefaultWidgetsGlobal };
+  return { ...DEFAULT_WIDGETS_GLOBAL };
 }
 
-function saveWidgets(widgets: PlacedWidgetConfig[]) {
+function saveWidgets(widgets: PlacedWidgetConfig[], global: WidgetsGlobalSettings) {
   try {
     localStorage.setItem(WIDGET_LAYOUT_KEY, JSON.stringify(widgets));
   } catch {
     // ignore
   }
+  const api = getDesktopApi();
+  if (api) {
+    api.widgets.saveLayout({ placed: widgets, global }).catch(() => undefined);
+  }
 }
 
-function saveWidgetGlobal(settings: WidgetsGlobalSettings) {
+function saveWidgetGlobal(widgets: PlacedWidgetConfig[], settings: WidgetsGlobalSettings) {
   try {
     localStorage.setItem(WIDGET_GLOBAL_KEY, JSON.stringify(settings));
   } catch {
     // ignore
+  }
+  const api = getDesktopApi();
+  if (api) {
+    api.widgets.saveLayout({ placed: widgets, global: settings }).catch(() => undefined);
+  }
+}
+
+function persistSetting(key: string, value: unknown) {
+  const api = getDesktopApi();
+  if (api) {
+    api.settings.set(key, value).catch(() => undefined);
   }
 }
 
@@ -82,12 +97,13 @@ interface SettingsState {
   folderViews: Record<string, FolderViewPrefs>;
   placedWidgets: PlacedWidgetConfig[];
   widgetGlobalSettings: WidgetsGlobalSettings;
+  hydrateFromDesktop: () => Promise<void>;
   setTheme: (theme: ThemeMode) => void;
   setDensity: (density: DensityMode) => void;
   setAccent: (accent: AccentTone) => void;
   setFontSize: (fontSize: FontSizeMode) => void;
   setFolderView: (path: string, prefs: FolderViewPrefs) => void;
-  update: (partial: Partial<Omit<SettingsState, 'setTheme' | 'setDensity' | 'setAccent' | 'setFontSize' | 'setFolderView' | 'update' | 'addExclusion' | 'removeExclusion' | 'addPlacedWidget' | 'removePlacedWidget' | 'updatePlacedWidget' | 'resetWidgetLayout' | 'updateWidgetGlobalSettings'>>) => void;
+  update: (partial: Partial<Omit<SettingsState, 'hydrateFromDesktop' | 'setTheme' | 'setDensity' | 'setAccent' | 'setFontSize' | 'setFolderView' | 'update' | 'addExclusion' | 'removeExclusion' | 'addPlacedWidget' | 'removePlacedWidget' | 'updatePlacedWidget' | 'resetWidgetLayout' | 'updateWidgetGlobalSettings'>>) => void;
   addExclusion: (path: string) => void;
   removeExclusion: (path: string) => void;
   addPlacedWidget: (config: PlacedWidgetConfig) => void;
@@ -123,14 +139,14 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   density: 'default',
   accent: 'obsidian',
   fontSize: 'default',
-  startWithWindows: true,
+  startWithWindows: false,
   minimizeToTray: true,
   language: 'English (US)',
   unitBase: 'decimal',
   deleteMode: 'recycle',
   confirmLevel: 'destructive',
   alwaysDryRun: true,
-  exclusions: mockDefaultExclusions,
+  exclusions: [...DEFAULT_EXCLUSIONS],
   notifyLowDisk: true,
   notifyBatteryWear: true,
   notifyBgData: true,
@@ -142,65 +158,122 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   folderViews: {},
   placedWidgets: loadInitialWidgets(),
   widgetGlobalSettings: loadInitialWidgetGlobal(),
+  hydrateFromDesktop: async () => {
+    const api = getDesktopApi();
+    if (!api) return;
+    const [settingsRes, layoutRes] = await Promise.all([
+      api.settings.getAll().catch(() => null),
+      api.widgets.getLayout().catch(() => null),
+    ]);
+    if (settingsRes?.ok && settingsRes.data) {
+      const d = settingsRes.data;
+      const next: Partial<SettingsState> = {};
+      if (d.theme === 'light' || d.theme === 'dark' || d.theme === 'system') next.theme = d.theme;
+      if (d.density === 'compact' || d.density === 'default' || d.density === 'comfortable') next.density = d.density;
+      if (d.accent === 'obsidian' || d.accent === 'graphite' || d.accent === 'slate' || d.accent === 'stone') next.accent = d.accent;
+      if (d.fontSize === 'small' || d.fontSize === 'default' || d.fontSize === 'large') next.fontSize = d.fontSize;
+      if (typeof d.startWithWindows === 'boolean') next.startWithWindows = d.startWithWindows;
+      if (typeof d.minimizeToTray === 'boolean') next.minimizeToTray = d.minimizeToTray;
+      if (d.unitBase === 'decimal' || d.unitBase === 'binary') next.unitBase = d.unitBase;
+      if (d.deleteMode === 'recycle' || d.deleteMode === 'permanent_junk') next.deleteMode = d.deleteMode;
+      if (d.confirmLevel === 'all' || d.confirmLevel === 'destructive' || d.confirmLevel === 'minimal') next.confirmLevel = d.confirmLevel;
+      if (typeof d.alwaysDryRun === 'boolean') next.alwaysDryRun = d.alwaysDryRun;
+      if (Array.isArray(d.exclusions)) next.exclusions = d.exclusions as string[];
+      if (typeof d.notifyLowDisk === 'boolean') next.notifyLowDisk = d.notifyLowDisk;
+      if (typeof d.notifyBatteryWear === 'boolean') next.notifyBatteryWear = d.notifyBatteryWear;
+      if (typeof d.notifyBgData === 'boolean') next.notifyBgData = d.notifyBgData;
+      if (typeof d.notifyUpdates === 'boolean') next.notifyUpdates = d.notifyUpdates;
+      if (typeof d.showHidden === 'boolean') next.showHidden = d.showHidden;
+      if (typeof d.showExtensions === 'boolean') next.showExtensions = d.showExtensions;
+      if (typeof d.readOnlyMode === 'boolean') next.readOnlyMode = d.readOnlyMode;
+      set(next);
+      const merged = get();
+      applyThemeToDocument(merged.theme, merged.density, merged.accent, merged.fontSize);
+    }
+    if (layoutRes?.ok && layoutRes.data) {
+      if (Array.isArray(layoutRes.data.placed)) {
+        set({ placedWidgets: layoutRes.data.placed as PlacedWidgetConfig[] });
+      }
+      if (layoutRes.data.global && typeof layoutRes.data.global === 'object') {
+        set({ widgetGlobalSettings: { ...DEFAULT_WIDGETS_GLOBAL, ...(layoutRes.data.global as Partial<WidgetsGlobalSettings>) } });
+      }
+    }
+  },
   setTheme: (theme) => {
     try {
       localStorage.setItem('dp_theme', theme);
     } catch {
       // ignore
     }
+    persistSetting('theme', theme);
     const s = get();
     applyThemeToDocument(theme, s.density, s.accent, s.fontSize);
     set({ theme });
   },
   setDensity: (density) => {
+    persistSetting('density', density);
     const s = get();
     applyThemeToDocument(s.theme, density, s.accent, s.fontSize);
     set({ density });
   },
   setAccent: (accent) => {
+    persistSetting('accent', accent);
     const s = get();
     applyThemeToDocument(s.theme, s.density, accent, s.fontSize);
     set({ accent });
   },
   setFontSize: (fontSize) => {
+    persistSetting('fontSize', fontSize);
     const s = get();
     applyThemeToDocument(s.theme, s.density, s.accent, fontSize);
     set({ fontSize });
   },
   setFolderView: (path, prefs) =>
     set((s) => ({ folderViews: { ...s.folderViews, [path]: prefs } })),
-  update: (partial) => set(partial),
+  update: (partial) => {
+    Object.entries(partial).forEach(([k, v]) => persistSetting(k, v));
+    set(partial);
+  },
   addExclusion: (path) =>
-    set((s) => (s.exclusions.includes(path) ? s : { exclusions: [...s.exclusions, path] })),
+    set((s) => {
+      if (s.exclusions.includes(path)) return s;
+      const next = [...s.exclusions, path];
+      persistSetting('exclusions', next);
+      return { exclusions: next };
+    }),
   removeExclusion: (path) =>
-    set((s) => ({ exclusions: s.exclusions.filter((p) => p !== path) })),
+    set((s) => {
+      const next = s.exclusions.filter((p) => p !== path);
+      persistSetting('exclusions', next);
+      return { exclusions: next };
+    }),
   addPlacedWidget: (config) =>
     set((s) => {
       const next = [...s.placedWidgets, config];
-      saveWidgets(next);
+      saveWidgets(next, s.widgetGlobalSettings);
       return { placedWidgets: next };
     }),
   removePlacedWidget: (id) =>
     set((s) => {
       const next = s.placedWidgets.filter((w) => w.id !== id);
-      saveWidgets(next);
+      saveWidgets(next, s.widgetGlobalSettings);
       return { placedWidgets: next };
     }),
   updatePlacedWidget: (id, changes) =>
     set((s) => {
       const next = s.placedWidgets.map((w) => (w.id === id ? { ...w, ...changes } : w));
-      saveWidgets(next);
+      saveWidgets(next, s.widgetGlobalSettings);
       return { placedWidgets: next };
     }),
   resetWidgetLayout: () => {
-    const defaults = mockDefaultPlacedWidgets.map((w) => ({ ...w }));
-    saveWidgets(defaults);
-    set({ placedWidgets: defaults });
+    const s = get();
+    saveWidgets([], s.widgetGlobalSettings);
+    set({ placedWidgets: [] });
   },
   updateWidgetGlobalSettings: (changes) =>
     set((s) => {
       const next = { ...s.widgetGlobalSettings, ...changes };
-      saveWidgetGlobal(next);
+      saveWidgetGlobal(s.placedWidgets, next);
       return { widgetGlobalSettings: next };
     }),
 }));

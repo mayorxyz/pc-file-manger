@@ -126,8 +126,8 @@ export function WidgetRenderer({
   const [data, setData] = useState<WidgetDataBundle>({});
   const [tickCount, setTickCount] = useState(0);
   const [now, setNow] = useState(() => new Date());
-  const [netSamples, setNetSamples] = useState<number[]>([18, 22, 26, 21, 28, 34, 29, 31, 27, 35]);
-  const [tempSamples, setTempSamples] = useState<number[]>([58, 60, 61, 59, 62, 63, 61, 62, 64, 62]);
+  const [netSamples, setNetSamples] = useState<number[]>([]);
+  const [tempSamples, setTempSamples] = useState<number[]>([]);
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -150,7 +150,7 @@ export function WidgetRenderer({
       switch (meta.id) {
         case 'disk-space': {
           const drive = await storageApi.getDrive('c');
-          if (active) setData({ drive });
+          if (active) setData({ drive: drive ?? undefined });
           break;
         }
         case 'storage-breakdown': {
@@ -239,7 +239,7 @@ export function WidgetRenderer({
     };
   }, [meta.id, tickCount, downloadsLoaded, initDownloads]);
 
-  // 1-second tick for live widgets
+  // Refresh live widgets from real IPC sources
   useEffect(() => {
     const needsTick = ['clock-date', 'network-speed', 'temperature-fans'].includes(meta.id);
     if (!needsTick) return;
@@ -250,11 +250,7 @@ export function WidgetRenderer({
         setNetSamples((prev) => [...prev.slice(-19), netDownMbps]);
       }
       if (meta.id === 'temperature-fans') {
-        setTempSamples((prev) => {
-          const last = prev[prev.length - 1] ?? 62;
-          const next = Math.round(Math.min(92, Math.max(38, last + (Math.random() - 0.5) * 2.4)));
-          return [...prev.slice(-19), next];
-        });
+        setTickCount((c) => c + 1);
       }
     }, meta.id === 'clock-date' ? 1000 : ms);
     return () => window.clearInterval(id);
@@ -386,20 +382,22 @@ export function WidgetRenderer({
       }
 
       case 'temperature-fans': {
-        const curTemp = tempSamples[tempSamples.length - 1] ?? 62;
+        const curTemp = tempSamples.length > 0 ? tempSamples[tempSamples.length - 1] : null;
         const fanRpm = data.thermal?.fans[0]?.rpm ?? 0;
-        const color = curTemp >= 82 ? 'var(--status-crit)' : curTemp > 68 ? 'var(--status-warn)' : 'var(--status-good)';
+        const color = curTemp !== null && curTemp >= 82 ? 'var(--status-crit)' : curTemp !== null && curTemp > 68 ? 'var(--status-warn)' : 'var(--status-good)';
         return (
           <div className="flex flex-col justify-between h-full gap-1.5">
             <div className="flex items-baseline justify-between gap-2">
-              <span className={bigNumber}>{curTemp}°C</span>
+              <span className={bigNumber}>{curTemp !== null ? `${curTemp}°C` : '—'}</span>
               <span className="text-[11px] text-[var(--text-secondary)] tabular-nums">
-                {fanRpm ? `${fanRpm.toLocaleString()} RPM` : 'Cooling'}
+                {fanRpm ? `${fanRpm.toLocaleString()} RPM` : 'No fan sensor'}
               </span>
             </div>
             {size !== 'Small' && <MiniAreaGraph samples={tempSamples} color={color} height={size === 'Large' ? 76 : 42} />}
             <div className="text-[11px] text-[var(--text-secondary)] truncate">
-              CPU package · {curTemp >= 82 ? 'Running hot' : curTemp > 68 ? 'Warm' : 'Running cool'}
+              {curTemp !== null
+                ? `CPU package · ${curTemp >= 82 ? 'Running hot' : curTemp > 68 ? 'Warm' : 'Running cool'}`
+                : 'No thermal sensor data'}
             </div>
           </div>
         );
@@ -571,8 +569,37 @@ export function WidgetRenderer({
         return (
           <div className="grid grid-cols-3 gap-2 h-full items-center">
             {[
-              { label: 'Clean', icon: Sparkles, action: () => toast.success('Safe cleanup started (simulated)') },
-              { label: 'Empty bin', icon: Trash2, action: () => toast.success('Recycle Bin emptied (simulated)') },
+              {
+                label: 'Clean',
+                icon: Sparkles,
+                action: () => {
+                  storageApi
+                    .getJunkCategories()
+                    .then((cats) => {
+                      const safeIds = cats.filter((c) => c.risk === 'Safe' && c.sizeBytes > 0).map((c) => c.id);
+                      if (safeIds.length === 0) {
+                        toast.show('No safe junk found');
+                        return;
+                      }
+                      return storageApi.cleanJunk(safeIds, false).then((res) => {
+                        toast.success('Cleanup finished', `Freed ${formatBytes(res.freedBytes, 1)}`);
+                      });
+                    })
+                    .catch((err) => toast.danger('Cleanup failed', err instanceof Error ? err.message : 'Desktop app required.'));
+                },
+              },
+              {
+                label: 'Empty bin',
+                icon: Trash2,
+                action: () => {
+                  storageApi
+                    .emptyRecycleBin()
+                    .then((res) => {
+                      toast.success('Recycle Bin emptied', `Freed ${formatBytes(res.freedBytes, 1)}`);
+                    })
+                    .catch((err) => toast.danger('Failed', err instanceof Error ? err.message : 'Desktop app required.'));
+                },
+              },
               { label: 'Explorer', icon: FolderOpen, action: () => onOpenInApp?.() },
             ].map((btn) => (
               <button

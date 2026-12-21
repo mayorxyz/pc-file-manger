@@ -211,7 +211,7 @@ export function KitPage() {
         onConfirm={() => toast.success('Confirmed deletion', 'Cleared selected items (simulated).')}
         title="Clean selected junk?"
         body="These items are safe temporary caches and will be cleared."
-        summary="12,431 files · sample"
+        summary={`${sampleItems.length} item${sampleItems.length === 1 ? '' : 's'}`}
         confirmLabel="Clean junk"
         destructive
         deleteHint="recycle"

@@ -175,62 +175,43 @@ function SpeedTestCard({ meta }: { meta: SpeedTestMeta | null }) {
 
   const startTest = () => {
     if (running) return;
-    if (timerRef.current !== null) window.clearInterval(timerRef.current);
+    if (timerRef.current !== null) {
+      window.clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
 
-    let step = 0;
-    const totalSteps = 20;
-    let latestPing = 12;
-    let latestJitter = 2;
-    let latestDown = 88;
-    let latestUp = 34;
-
-    setPhase('ping');
-    setProgress(5);
+    setPhase('download');
+    setProgress(25);
     setSamples([]);
 
-    timerRef.current = window.setInterval(() => {
-      step += 1;
-      const pct = Math.min(100, Math.round((step / totalSteps) * 100));
-      setProgress(pct);
-
-      if (step <= 4) {
-        latestPing = Math.round(11 + Math.random() * 8);
-        latestJitter = Math.round(1 + Math.random() * 4);
-        setPingMs(latestPing);
-        setJitterMs(latestJitter);
-      } else if (step <= 13) {
-        setPhase('download');
-        latestDown = Number((74 + Math.random() * 34).toFixed(1));
-        setDownMbps(latestDown);
-        setSamples((prev) => [...prev.slice(-11), latestDown]);
-      } else if (step < totalSteps) {
-        setPhase('upload');
-        latestUp = Number((28 + Math.random() * 18).toFixed(1));
-        setUpMbps(latestUp);
-        setSamples((prev) => [...prev.slice(-11), latestUp]);
-      } else {
-        if (timerRef.current !== null) {
-          window.clearInterval(timerRef.current);
-          timerRef.current = null;
-        }
+    networkApi
+      .runSpeedTest()
+      .then((res) => {
+        setPingMs(res.pingMs);
+        setJitterMs(res.jitterMs);
+        setDownMbps(res.downMbps);
+        setUpMbps(res.upMbps);
+        setSamples([res.downMbps, res.upMbps]);
         setPhase('done');
         setProgress(100);
-        const now = new Date();
-        const label = `Today ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
         setHistory((prev) => [
           {
             id: `sp-${Date.now()}`,
-            time: label,
-            downMbps: latestDown,
-            upMbps: latestUp,
-            pingMs: latestPing,
-            jitterMs: latestJitter,
+            time: res.timestamp,
+            downMbps: res.downMbps,
+            upMbps: res.upMbps,
+            pingMs: res.pingMs,
+            jitterMs: res.jitterMs,
           },
-          ...prev.slice(0, 2),
+          ...prev.slice(0, 4),
         ]);
-        toast.success('Speed test complete', `${latestDown} Mbps down · ${latestUp} Mbps up`);
-      }
-    }, 180);
+        toast.success('Speed test complete', `${res.downMbps} Mbps down · ${res.upMbps} Mbps up`);
+      })
+      .catch((err) => {
+        setPhase('idle');
+        setProgress(0);
+        toast.danger('Speed test failed', err instanceof Error ? err.message : 'Desktop app required.');
+      });
   };
 
   const pillTone = running ? 'running' : phase === 'done' ? 'healthy' : 'idle';
@@ -250,7 +231,7 @@ function SpeedTestCard({ meta }: { meta: SpeedTestMeta | null }) {
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="font-mono-label">INTERNET SPEED CHECK</div>
-          <div className="text-xs text-[var(--text-secondary)] mt-1">{meta?.serverLabel ?? 'Auto server · simulated'}</div>
+          <div className="text-xs text-[var(--text-secondary)] mt-1">{meta?.serverLabel ?? ''}</div>
         </div>
         <Pill tone={pillTone}>{pillLabel}</Pill>
       </div>

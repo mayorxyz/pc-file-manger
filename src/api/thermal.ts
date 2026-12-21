@@ -1,17 +1,16 @@
-import { mockThermalSnapshot } from '../mock/thermal';
 import type { ThermalSnapshot } from '../types';
-import { mockDelay } from './_delay';
+import { invokeOr } from '../lib/desktop';
+
+const EMPTY_THERMAL: ThermalSnapshot = {
+  sensors: [],
+  fans: [],
+  heatApps: [],
+  hourlyHistory: [],
+  cpuLimitDefaultC: 85,
+  ssdLimitDefaultC: 60,
+};
 
 export const thermalApi = {
   getSnapshot: (): Promise<ThermalSnapshot> =>
-    mockDelay({
-      ...mockThermalSnapshot,
-      sensors: mockThermalSnapshot.sensors.map((s) => ({
-        ...s,
-        history60s: s.history60s ? [...s.history60s] : undefined,
-      })),
-      fans: mockThermalSnapshot.fans.map((f) => ({ ...f })),
-      heatApps: mockThermalSnapshot.heatApps.map((a) => ({ ...a })),
-      hourlyHistory: mockThermalSnapshot.hourlyHistory.map((h) => ({ ...h })),
-    }),
+    invokeOr((api) => api.thermal.getSnapshot() as Promise<{ ok: boolean; data?: ThermalSnapshot }>, EMPTY_THERMAL),
 };

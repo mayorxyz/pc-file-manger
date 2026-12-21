@@ -1,14 +1,17 @@
-import {
-  computeSimulatedHash,
-  mockIntegrityHistory,
-  mockIntegritySampleFiles,
-} from '../mock/integrity';
-import type { HashAlgorithm, IntegrityCheckRecord, IntegrityVerdict } from '../types';
-import { mockDelay } from './_delay';
+import type { HashAlgorithm, IntegrityCheckRecord } from '../types';
+import { invokeOr, invokeStrict } from '../lib/desktop';
+
+export interface IntegritySampleFile {
+  name: string;
+  path: string;
+  sizeBytes: number;
+  note?: string;
+}
 
 export const integrityApi = {
-  getHistory: () => mockDelay(mockIntegrityHistory.map((r) => ({ ...r }))),
-  getSampleFiles: () => mockDelay(mockIntegritySampleFiles.map((f) => ({ ...f }))),
+  getHistory: (): Promise<IntegrityCheckRecord[]> =>
+    invokeOr((api) => api.security.getIntegrityHistory() as Promise<{ ok: boolean; data?: IntegrityCheckRecord[] }>, []),
+  getSampleFiles: (): Promise<IntegritySampleFile[]> => Promise.resolve([]),
   checkFile: async (params: {
     fileName: string;
     filePath: string;
@@ -16,33 +19,9 @@ export const integrityApi = {
     algorithm: HashAlgorithm;
     expectedHash?: string;
   }): Promise<IntegrityCheckRecord> => {
-    const calculatedHash = computeSimulatedHash(
-      params.filePath || params.fileName,
-      params.algorithm,
+    const res = await invokeStrict((api) =>
+      api.security.checkIntegrity(params.filePath, params.algorithm, params.expectedHash),
     );
-    const trimmedExpected = params.expectedHash?.trim().toLowerCase() || undefined;
-    const verdict: IntegrityVerdict = !trimmedExpected
-      ? 'Calculated'
-      : trimmedExpected === calculatedHash.toLowerCase()
-        ? 'Match'
-        : 'Mismatch';
-
-    const now = new Date();
-    const checkedAt = `Today, ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-
-    return mockDelay(
-      {
-        id: `chk-${Date.now()}`,
-        fileName: params.fileName,
-        filePath: params.filePath,
-        sizeBytes: params.sizeBytes,
-        algorithm: params.algorithm,
-        calculatedHash,
-        expectedHash: trimmedExpected,
-        verdict,
-        checkedAt,
-      },
-      260,
-    );
+    return res as IntegrityCheckRecord;
   },
 };

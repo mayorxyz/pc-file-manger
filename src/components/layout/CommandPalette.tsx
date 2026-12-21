@@ -26,7 +26,7 @@ export function CommandPalette() {
   const [junkBytes, setJunkBytes] = useState(0);
 
   useEffect(() => {
-    storageApi.getDrive('c').then((d) => setDriveLetter(d.letter));
+    storageApi.getDrive('c').then((d) => setDriveLetter(d?.letter ?? ''));
     storageApi.getJunkCategories().then((cats) => setJunkBytes(cats.reduce((s, c) => s + c.sizeBytes, 0)));
   }, []);
 

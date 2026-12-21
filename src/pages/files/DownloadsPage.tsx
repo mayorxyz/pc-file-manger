@@ -293,7 +293,7 @@ export function DownloadsPage() {
                           setUrlInput(e.target.value);
                           if (urlError) setUrlError('');
                         }}
-                        placeholder="https://example.com/file.zip"
+                        placeholder="Paste a download link"
                         iconLeft={<Link2 size={14} />}
                         aria-invalid={Boolean(urlError)}
                       />

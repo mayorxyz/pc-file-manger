@@ -1,0 +1,153 @@
+import Store from 'electron-store';
+import type { DiskHistorySample, SimpleArrangeRule } from '../../shared/pureLogic';
+
+export interface PersistedSchema {
+  settings: Record<string, unknown>;
+  exclusions: string[];
+  protectedPaths: string[];
+  savedSearches: unknown[];
+  tags: unknown[];
+  collections: unknown[];
+  arrangeRules: SimpleArrangeRule[];
+  arrangeHistory: {
+    id: string;
+    runAt: string;
+    ruleName: string;
+    filesMoved: number;
+    totalBytes: number;
+    undone: boolean;
+    moves: { source: string; destination: string; sizeBytes: number }[];
+  }[];
+  diskHistory: DiskHistorySample[];
+  actionLog: unknown[];
+  dataLimit: {
+    enabled: boolean;
+    limitValue: number;
+    unit: 'MB' | 'GB';
+    period: 'daily' | '7d' | '30d';
+    warnThresholdPct: number;
+    onLimitAction: 'notify' | 'throttle' | 'block_background';
+    perAppLimitsMB: Record<string, number>;
+  };
+  networkUsageHistory: { date: string; rxBytes: number; txBytes: number }[];
+  uptimeEvents: unknown[];
+  speedLog: unknown[];
+  firewallRules: unknown[];
+  vaults: { id: string; name: string; folderPath: string; encryptedPath: string; locked: boolean; createdAt: string }[];
+  integrityHistory: unknown[];
+  automationRules: unknown[];
+  maintenance: {
+    enabled: boolean;
+    schedule: string;
+    lastRunAt: string | null;
+    nextRunAt: string | null;
+    tasks: string[];
+  };
+  alertThresholds: unknown[];
+  alerts: unknown[];
+  hardwareBaseline: Record<string, string> | null;
+  hardwareLog: { id: string; date: string; component: string; change: string; detail: string }[];
+  downloads: unknown[];
+  downloadSettings: Record<string, unknown>;
+  widgetLayout: { placed: unknown[]; global: unknown } | null;
+  lastAnalyzeResult: unknown | null;
+  screenTime: { date: string; appMinutes: Record<string, number> }[];
+}
+
+const DEFAULTS: PersistedSchema = {
+  settings: {
+    launchAtStartup: false,
+    keepInTray: true,
+    storageUnit: 'GiB',
+    language: 'en-US',
+    theme: 'system',
+    density: 'comfortable',
+    fontSize: 'medium',
+    accent: 'neutral',
+    animations: true,
+    deleteMode: 'recycle',
+    confirmDestructive: true,
+    previewArrangeFirst: true,
+    metricsIntervalMs: 1000,
+    notifyLowDisk: true,
+    notifyBatteryWear: true,
+    notifyBackgroundData: true,
+    notifyUpdates: true,
+  },
+  exclusions: ['node_modules', '.git', '.venv', 'dist'],
+  protectedPaths: [
+    'C:\\Windows',
+    'C:\\Program Files',
+    'C:\\Program Files (x86)',
+    'C:\\ProgramData\\Microsoft',
+    'C:\\System Volume Information',
+  ],
+  savedSearches: [],
+  tags: [],
+  collections: [],
+  arrangeRules: [],
+  arrangeHistory: [],
+  diskHistory: [],
+  actionLog: [],
+  dataLimit: {
+    enabled: false,
+    limitValue: 100,
+    unit: 'GB',
+    period: '30d',
+    warnThresholdPct: 80,
+    onLimitAction: 'notify',
+    perAppLimitsMB: {},
+  },
+  networkUsageHistory: [],
+  uptimeEvents: [],
+  speedLog: [],
+  firewallRules: [],
+  vaults: [],
+  integrityHistory: [],
+  automationRules: [],
+  maintenance: {
+    enabled: false,
+    schedule: 'Weekly (Sunday 03:00)',
+    lastRunAt: null,
+    nextRunAt: null,
+    tasks: ['temp', 'browser_cache'],
+  },
+  alertThresholds: [
+    { id: 'at-cpu', metric: 'CPU temperature', threshold: '85 °C', enabled: true },
+    { id: 'at-disk', metric: 'Free disk space', threshold: '< 10%', enabled: true },
+    { id: 'at-ram', metric: 'Memory usage', threshold: '> 90%', enabled: true },
+  ],
+  alerts: [],
+  hardwareBaseline: null,
+  hardwareLog: [],
+  downloads: [],
+  downloadSettings: {
+    defaultConnections: 8,
+    maxConcurrent: 3,
+    topSpeedMBs: 0,
+    onComplete: 'none',
+  },
+  widgetLayout: null,
+  lastAnalyzeResult: null,
+  screenTime: [],
+};
+
+export const store = new Store<PersistedSchema>({
+  name: 'diskpilot-data',
+  defaults: DEFAULTS,
+});
+
+export function getAllSettings(): Record<string, unknown> {
+  return { ...(store.get('settings') ?? DEFAULTS.settings) };
+}
+
+export function setSetting(key: string, value: unknown): Record<string, unknown> {
+  const next = { ...getAllSettings(), [key]: value };
+  store.set('settings', next);
+  return next;
+}
+
+export function resetSettings(): Record<string, unknown> {
+  store.set('settings', { ...DEFAULTS.settings });
+  return getAllSettings();
+}

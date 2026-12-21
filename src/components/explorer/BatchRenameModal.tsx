@@ -49,13 +49,14 @@ function toSentenceCase(s: string): string {
 }
 
 function formatDateFromNode(node: VfsNode, fmt: string): string {
-  const src = node.modified || '2026-12-19 10:00';
+  const now = new Date();
+  const src = node.modified || '';
   const m = src.match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
-  const yyyy = m?.[1] ?? '2026';
-  const mm = m?.[2] ?? '12';
-  const dd = m?.[3] ?? '19';
-  const hh = m?.[4] ?? '10';
-  const min = m?.[5] ?? '00';
+  const yyyy = m?.[1] ?? String(now.getFullYear());
+  const mm = m?.[2] ?? String(now.getMonth() + 1).padStart(2, '0');
+  const dd = m?.[3] ?? String(now.getDate()).padStart(2, '0');
+  const hh = m?.[4] ?? String(now.getHours()).padStart(2, '0');
+  const min = m?.[5] ?? String(now.getMinutes()).padStart(2, '0');
   return fmt
     .replace('YYYY', yyyy)
     .replace('MM', mm)

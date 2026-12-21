@@ -1,44 +1,50 @@
 import { useSettingsStore } from '../store/settings';
 import { toast } from '../store/toasts';
-import { mockDelay } from './_delay';
+import { getDesktopApi } from '../lib/desktop';
 import type { PlacedWidgetConfig } from '../types';
 
-/**
- * Simulated desktop window API for floating widgets.
- * Each method updates the persisted settings store and displays a toast.
- */
+async function syncLayout() {
+  const api = getDesktopApi();
+  if (!api) return;
+  const s = useSettingsStore.getState();
+  await api.widgets.saveLayout({ placed: s.placedWidgets, global: s.widgetGlobalSettings }).catch(() => undefined);
+}
 
 export async function createWidgetWindow(config: PlacedWidgetConfig): Promise<PlacedWidgetConfig> {
-  // TODO: Replace with a Tauri window command.
   useSettingsStore.getState().addPlacedWidget(config);
-  toast.success('Widget added to desktop', 'You can drag and resize it in the preview below.');
-  return mockDelay(config, 40);
+  await syncLayout();
+  toast.success('Widget added', 'Layout saved.');
+  return config;
 }
 
 export async function closeWidgetWindow(id: string): Promise<void> {
-  // TODO: Replace with a Tauri window command.
   useSettingsStore.getState().removePlacedWidget(id);
-  toast.show('Widget removed from desktop');
-  return mockDelay(undefined, 40);
+  await syncLayout();
+  toast.show('Widget removed');
 }
 
 export async function updateWidgetWindow(
   id: string,
   changes: Partial<PlacedWidgetConfig>,
 ): Promise<PlacedWidgetConfig | null> {
-  // TODO: Replace with a Tauri window command.
   useSettingsStore.getState().updatePlacedWidget(id, changes);
+  await syncLayout();
   const updated = useSettingsStore.getState().placedWidgets.find((w) => w.id === id) ?? null;
   if (changes.locked !== undefined) {
     toast.show(changes.locked ? 'Widget position locked' : 'Widget position unlocked');
   } else if (changes.size) {
     toast.show('Widget resized', `Size set to ${changes.size}.`);
   }
-  return mockDelay(updated, 20);
+  return updated;
 }
 
 export async function listWidgetWindows(): Promise<PlacedWidgetConfig[]> {
-  // TODO: Replace with a Tauri window command.
-  const list = useSettingsStore.getState().placedWidgets.map((w) => ({ ...w }));
-  return mockDelay(list, 30);
+  const api = getDesktopApi();
+  if (api) {
+    const res = await api.widgets.getLayout();
+    if (res.ok && res.data && Array.isArray(res.data.placed)) {
+      return res.data.placed as PlacedWidgetConfig[];
+    }
+  }
+  return useSettingsStore.getState().placedWidgets.map((w) => ({ ...w }));
 }

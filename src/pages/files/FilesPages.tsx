@@ -164,36 +164,7 @@ export function CollectionsPage() {
     filesApi.getCollections().then(setCols);
   }, []);
 
-  const files = nodes.filter(
-    (n) =>
-      n.kind !== 'folder' &&
-      !n.inRecycleBin &&
-      !n.attrs.system &&
-      !/\.(zip|7z|rar|iso)\\/i.test(n.path),
-  );
-
-  const itemsFor = (col: SmartCollection) => {
-    switch (col.id) {
-      case 'col-1':
-        return files.filter((n) => n.path.includes('\\Downloads\\') && n.size >= 50 * 1024 * 1024);
-      case 'col-2':
-        return files.filter((n) => n.tags.includes('Finance') || /\.(pdf|xlsx|xls)$/i.test(n.name) && n.path.includes('\\Invoices\\'));
-      case 'col-3':
-        return files.filter(
-          (n) =>
-            n.size > 20 * 1024 * 1024 &&
-            (n.path.includes('\\Pictures\\') || n.path.includes('\\Videos\\') || /\.(raw|dng)$/i.test(n.name)),
-        );
-      case 'col-4':
-        return files.filter((n) => /\.(zip|7z|rar)$/i.test(n.name));
-      case 'col-5':
-        return files.filter((n) => !!n.lockedBy);
-      case 'col-6':
-        return files.filter((n) => n.path.includes('\\Downloads\\') && /\.(exe|msi|iso)$/i.test(n.name));
-      default:
-        return [];
-    }
-  };
+  const itemsFor = (col: SmartCollection) => filesApi.getCollectionItems(col.id, nodes);
 
   return (
     <div className="space-y-6">
@@ -495,7 +466,7 @@ export function ArrangeRuleEditorPage() {
           ))}
         </div>
         <div className="text-xs font-mono text-[var(--text-secondary)] pt-2 border-t border-[var(--border-hairline)]">
-          Example: {rule.sourceFolder}\sample.pdf → {rule.destinationTemplate.replace('{year}', '2026').replace('{month}', '12').replace('{ext}', 'pdf')}\sample.pdf
+          Example: {rule.sourceFolder}\sample.pdf → {rule.destinationTemplate.replace('{year}', String(new Date().getFullYear())).replace('{month}', String(new Date().getMonth() + 1).padStart(2, '0')).replace('{ext}', 'pdf')}\sample.pdf
         </div>
       </Card>
     </div>

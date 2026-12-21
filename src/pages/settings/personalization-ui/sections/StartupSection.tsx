@@ -38,7 +38,7 @@ export function StartupSection() {
 
       <Group title="Pinned folders">
         <Row label="Add folder">
-          <Input value={folder} onChange={(e) => setFolder(e.target.value)} placeholder="C:\\Users" className="w-56 h-8" onKeyDown={(e) => { if (e.key === 'Enter') add(); }} />
+          <Input value={folder} onChange={(e) => setFolder(e.target.value)} placeholder="Folder path" className="w-56 h-8" onKeyDown={(e) => { if (e.key === 'Enter') add(); }} />
           <Button size="sm" variant="secondary" disabled={!folder.trim()} onClick={add}>Add</Button>
         </Row>
         {startup.pinnedFolders.length === 0 && <Row label="No pinned folders" />}

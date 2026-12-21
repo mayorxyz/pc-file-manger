@@ -129,55 +129,53 @@ export function FileIntegrityPage() {
     }
 
     setChecking(true);
-    setCheckProgress(10);
-    if (timerRef.current !== null) window.clearInterval(timerRef.current);
+    setCheckProgress(30);
+    if (timerRef.current !== null) {
+      window.clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
 
-    let progress = 10;
-    timerRef.current = window.setInterval(() => {
-      progress = Math.min(100, progress + 22 + Math.round(Math.random() * 14));
-      setCheckProgress(progress);
-      if (progress >= 100) {
-        if (timerRef.current !== null) {
-          window.clearInterval(timerRef.current);
-          timerRef.current = null;
+    integrityApi
+      .checkFile({
+        fileName,
+        filePath: targetPath,
+        sizeBytes,
+        algorithm: algo,
+        expectedHash: exp,
+      })
+      .then((record) => {
+        setCheckProgress(100);
+        setChecking(false);
+        setResult(record);
+        setHistory((prev) => [record, ...prev]);
+
+        const verdictMsg =
+          record.verdict === 'Match'
+            ? 'Match - this file is genuine.'
+            : record.verdict === 'Mismatch'
+              ? 'Mismatch - do not trust this file.'
+              : `${record.algorithm} hash calculated.`;
+
+        if (record.verdict === 'Mismatch') {
+          toast.danger('File hash mismatch', `${record.fileName} did not match the expected hash.`);
+        } else {
+          toast.success('Check complete', verdictMsg);
         }
-        integrityApi
-          .checkFile({
-            fileName,
-            filePath: targetPath,
-            sizeBytes,
-            algorithm: algo,
-            expectedHash: exp,
-          })
-          .then((record) => {
-            setChecking(false);
-            setResult(record);
-            setHistory((prev) => [record, ...prev]);
 
-            const verdictMsg =
-              record.verdict === 'Match'
-                ? 'Match - this file is genuine.'
-                : record.verdict === 'Mismatch'
-                  ? 'Mismatch - do not trust this file.'
-                  : `${record.algorithm} hash calculated.`;
-
-            if (record.verdict === 'Mismatch') {
-              toast.danger('File hash mismatch', `${record.fileName} did not match the expected hash.`);
-            } else {
-              toast.success('Check complete', verdictMsg);
-            }
-
-            addLogEntry({
-              operation: 'Integrity check',
-              source: `${record.fileName} (${record.algorithm})`,
-              destination: record.verdict,
-              sizeBytes: record.sizeBytes,
-              status: 'Completed',
-              undoable: false,
-            });
-          });
-      }
-    }, 150);
+        addLogEntry({
+          operation: 'Integrity check',
+          source: `${record.fileName} (${record.algorithm})`,
+          destination: record.verdict,
+          sizeBytes: record.sizeBytes,
+          status: 'Completed',
+          undoable: false,
+        });
+      })
+      .catch((err) => {
+        setCheckProgress(0);
+        setChecking(false);
+        toast.danger('Check failed', err instanceof Error ? err.message : 'Desktop app required.');
+      });
   };
 
   const handleCopy = (value: string) => {

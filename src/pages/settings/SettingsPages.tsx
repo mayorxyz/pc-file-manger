@@ -303,7 +303,7 @@ export function SettingsExclusionsPage() {
             onKeyDown={(e) => {
               if (e.key === 'Enter') add();
             }}
-            placeholder="D:\\MyFolder"
+            placeholder="Folder path"
             mono
             className="flex-1"
           />
