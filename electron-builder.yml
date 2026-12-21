@@ -38,9 +38,9 @@ win:
     - target: portable
       arch:
         - x64
-  artifactName: DiskPilot-${version}-${arch}-${target}.${ext}
 
 nsis:
+  artifactName: DiskPilot-Setup-${version}-${arch}.${ext}
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
@@ -52,4 +52,4 @@ nsis:
   installerHeaderIcon: build/icon.ico
 
 portable:
-  artifactName: DiskPilot-${version}-x64-portable.exe
+  artifactName: DiskPilot-Portable-${version}-${arch}.${ext}

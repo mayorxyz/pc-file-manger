@@ -40,7 +40,8 @@ jobs:
         with:
           name: DiskPilot-windows-x64
           path: |
-            release/*.exe
+            release/DiskPilot-Setup-*.exe
+            release/DiskPilot-Portable-*.exe
             release/*.blockmap
             release/latest.yml
           if-no-files-found: error
