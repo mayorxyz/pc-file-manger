@@ -152,8 +152,17 @@ export interface RenamePreset {
   config: Record<string, string | number | boolean>;
 }
 
+export type FolderViewMode =
+  | 'content'
+  | 'list'
+  | 'tiles'
+  | 'details'
+  | 'small-icons'
+  | 'medium-icons'
+  | 'large-icons';
+
 export interface FolderViewPrefs {
-  viewMode: 'details' | 'grid';
+  viewMode: FolderViewMode;
   sortKey: 'name' | 'modified' | 'size' | 'kind';
   sortDir: 'asc' | 'desc';
   showHidden?: boolean;

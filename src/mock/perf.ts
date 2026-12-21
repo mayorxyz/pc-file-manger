@@ -1,5 +1,7 @@
 import type {
   AppHistoryRow,
+  AppScreenTime,
+  ScreenTimeDay,
   ProcessItem,
   ServiceItem,
   StartupEntry,
@@ -157,6 +159,25 @@ export const mockAppHistory: AppHistoryRow[] = [
   { id: 'ah-3', name: 'Docker Desktop', publisher: 'Docker Inc.', cpuTimeMin: 92, networkMB: 2410, meteredMB: 0, tileUpdates: 0, downloadsMB: 1840 },
   { id: 'ah-4', name: 'Microsoft Teams', publisher: 'Microsoft', cpuTimeMin: 64, networkMB: 1290, meteredMB: 82, tileUpdates: 14, downloadsMB: 48 },
   { id: 'ah-5', name: 'Windows Update', publisher: 'Microsoft', cpuTimeMin: 18, networkMB: 1640, meteredMB: 0, tileUpdates: 0, downloadsMB: 1640 },
+];
+
+export const mockScreenTimeDays: ScreenTimeDay[] = [
+  { day: 'Mon', date: '2026-12-15', minutes: 196 },
+  { day: 'Tue', date: '2026-12-16', minutes: 242 },
+  { day: 'Wed', date: '2026-12-17', minutes: 175 },
+  { day: 'Thu', date: '2026-12-18', minutes: 268 },
+  { day: 'Fri', date: '2026-12-19', minutes: 221 },
+  { day: 'Sat', date: '2026-12-20', minutes: 134 },
+  { day: 'Sun', date: '2026-12-21', minutes: 164 },
+];
+
+export const mockScreenTimeApps: AppScreenTime[] = [
+  { id: 'st-app-1', name: 'Brave Browser', publisher: 'Brave Software', minutes: 412 },
+  { id: 'st-app-2', name: 'Visual Studio Code', publisher: 'Microsoft', minutes: 286 },
+  { id: 'st-app-3', name: 'Microsoft Teams', publisher: 'Microsoft', minutes: 158 },
+  { id: 'st-app-4', name: 'Spotify', publisher: 'Spotify AB', minutes: 124 },
+  { id: 'st-app-5', name: 'Docker Desktop', publisher: 'Docker Inc.', minutes: 86 },
+  { id: 'st-app-6', name: 'File Explorer', publisher: 'Microsoft', minutes: 54 },
 ];
 
 export const mockStartupEntries: StartupEntry[] = [

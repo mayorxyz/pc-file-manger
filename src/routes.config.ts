@@ -121,6 +121,7 @@ export const ROUTE_GROUPS: RouteGroup[] = [
       { id: 'processes', label: 'Processes', path: '/performance/processes', description: 'Grouped task manager with heat-tinted load', icon: ListChecks },
       { id: 'overview', label: 'Meters', path: '/performance/overview', description: 'Graphs for CPU, memory, disk, GPU, Wi-Fi', icon: Gauge },
       { id: 'history', label: 'App history', path: '/performance/history', description: 'Cumulative CPU time and network usage', icon: History },
+      { id: 'screen-time', label: 'Screen time', path: '/performance/screen-time', description: 'Daily active time and the most used apps', icon: Clock },
       { id: 'startup', label: 'Startup', path: '/performance/startup', description: 'Boot impact and startup item toggles', icon: Rocket },
       { id: 'users', label: 'Users', path: '/performance/users', description: 'Active and disconnected Windows sessions', icon: Users },
       { id: 'details', label: 'Details', path: '/performance/details', description: 'Dense PID, command line, and path grid', icon: Table2 },
@@ -222,6 +223,7 @@ export const ROUTE_GROUPS: RouteGroup[] = [
     items: [
       { id: 'general', label: 'General', path: '/settings/general', description: 'Startup behavior, tray, language, and units', icon: Settings },
       { id: 'appearance', label: 'Appearance', path: '/settings/appearance', description: 'Theme, density, neutral accent, and font scale', icon: Palette },
+      { id: 'personalization', label: 'Personalization', path: '/settings/personalization', description: 'Background, colors, themes, layout, and behavior', icon: Palette },
       { id: 'safety', label: 'Safety', path: '/settings/safety', description: 'Protected paths, delete mode, and confirmations', icon: ShieldCheck },
       { id: 'exclusions', label: 'Exclusions', path: '/settings/exclusions', description: 'Folders skipped during scans and cleanups', icon: FolderX },
       { id: 'notifications', label: 'Notifications', path: '/settings/notifications', description: 'Desktop alerts and digest preferences', icon: Bell },
@@ -305,6 +307,7 @@ export const ROUTE_LABEL_MAP: Record<string, string> = {
   export: 'Export',
   widgets: 'Widgets',
   settings: 'Settings',
+  personalization: 'Personalization',
   general: 'General',
   appearance: 'Appearance',
   safety: 'Safety',

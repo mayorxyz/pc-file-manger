@@ -38,6 +38,7 @@ import {
   ProcessDetailPage,
   PerfOverviewPage,
   AppHistoryPage,
+  ScreenTimePage,
   StartupPage,
   UsersPage,
   DetailsPage,
@@ -104,6 +105,7 @@ import {
   SettingsElevationPage,
   SettingsAboutPage,
 } from './pages/settings/SettingsPages';
+import { PersonalizationPage } from './pages/settings/personalization-ui/PersonalizationPage';
 import { WidgetsPage } from './pages/widgets/WidgetsPage';
 import { StandaloneWidgetPage } from './pages/widgets/StandaloneWidgetPage';
 
@@ -165,6 +167,7 @@ export default function App() {
           <Route path="/performance/overview/network/ethernet" element={<PerfOverviewPage focus="network" />} />
           <Route path="/performance/overview/battery" element={<PerfOverviewPage focus="battery" />} />
           <Route path="/performance/history" element={<AppHistoryPage />} />
+          <Route path="/performance/screen-time" element={<ScreenTimePage />} />
           <Route path="/performance/startup" element={<StartupPage />} />
           <Route path="/performance/users" element={<UsersPage />} />
           <Route path="/performance/details" element={<DetailsPage />} />
@@ -230,6 +233,7 @@ export default function App() {
           <Route path="/settings" element={<SettingsLandingPage />} />
           <Route path="/settings/general" element={<SettingsGeneralPage />} />
           <Route path="/settings/appearance" element={<SettingsAppearancePage />} />
+          <Route path="/settings/personalization" element={<PersonalizationPage />} />
           <Route path="/settings/safety" element={<SettingsSafetyPage />} />
           <Route path="/settings/exclusions" element={<SettingsExclusionsPage />} />
           <Route path="/settings/notifications" element={<SettingsNotificationsPage />} />

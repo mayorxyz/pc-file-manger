@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
+  ChevronDown,
   Folder,
   Plus,
   Search,
@@ -155,11 +156,44 @@ export function FileSearchPage() {
 export function CollectionsPage() {
   const [tags, setTags] = useState<FileTag[]>([]);
   const [cols, setCols] = useState<SmartCollection[]>([]);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const nodes = useVfsStore((s) => s.nodes);
 
   useEffect(() => {
     filesApi.getTags().then(setTags);
     filesApi.getCollections().then(setCols);
   }, []);
+
+  const files = nodes.filter(
+    (n) =>
+      n.kind !== 'folder' &&
+      !n.inRecycleBin &&
+      !n.attrs.system &&
+      !/\.(zip|7z|rar|iso)\\/i.test(n.path),
+  );
+
+  const itemsFor = (col: SmartCollection) => {
+    switch (col.id) {
+      case 'col-1':
+        return files.filter((n) => n.path.includes('\\Downloads\\') && n.size >= 50 * 1024 * 1024);
+      case 'col-2':
+        return files.filter((n) => n.tags.includes('Finance') || /\.(pdf|xlsx|xls)$/i.test(n.name) && n.path.includes('\\Invoices\\'));
+      case 'col-3':
+        return files.filter(
+          (n) =>
+            n.size > 20 * 1024 * 1024 &&
+            (n.path.includes('\\Pictures\\') || n.path.includes('\\Videos\\') || /\.(raw|dng)$/i.test(n.name)),
+        );
+      case 'col-4':
+        return files.filter((n) => /\.(zip|7z|rar)$/i.test(n.name));
+      case 'col-5':
+        return files.filter((n) => !!n.lockedBy);
+      case 'col-6':
+        return files.filter((n) => n.path.includes('\\Downloads\\') && /\.(exe|msi|iso)$/i.test(n.name));
+      default:
+        return [];
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -180,22 +214,65 @@ export function CollectionsPage() {
           </div>
           <div className="space-y-3">
             <div className="font-mono-label">Rule collections</div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {cols.map((c) => (
-                <Card key={c.id} className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 font-semibold text-[14px]">
-                      <Tag size={14} className="text-[var(--text-secondary)]" />
-                      {c.name}
-                    </div>
-                    <span className="font-mono text-xs text-[var(--text-secondary)]">{formatBytes(c.sizeBytes)}</span>
-                  </div>
-                  <p className="text-xs text-[var(--text-secondary)]">{c.ruleSummary}</p>
-                  <div className="text-[11px] font-mono text-[var(--text-tertiary)] pt-1">
-                    {c.count} items · Updated {c.updatedAt}
-                  </div>
-                </Card>
-              ))}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+              {cols.map((c) => {
+                const open = expandedId === c.id;
+                const items = open ? itemsFor(c) : [];
+                return (
+                  <Card key={c.id} className="space-y-2">
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      onClick={() => setExpandedId((prev) => (prev === c.id ? null : c.id))}
+                      className="w-full text-left cursor-pointer group"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 font-semibold text-[14px]">
+                          <Tag size={14} className="text-[var(--text-secondary)]" />
+                          {c.name}
+                        </div>
+                        <span className="font-mono text-xs text-[var(--text-secondary)]">{formatBytes(c.sizeBytes)}</span>
+                      </div>
+                      <p className="text-xs text-[var(--text-secondary)] mt-2">{c.ruleSummary}</p>
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-[var(--text-tertiary)] pt-2">
+                        <span>{c.count} items · Updated {c.updatedAt}</span>
+                        <span className="inline-flex items-center gap-1 text-[var(--text-secondary)]">
+                          {open ? 'Hide items' : 'View items'}
+                          <ChevronDown size={13} className={`transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+                        </span>
+                      </div>
+                    </button>
+                    {open && (
+                      <div className="pt-2 border-t border-[var(--border-hairline)]">
+                        {items.length === 0 ? (
+                          <div className="text-xs text-[var(--text-tertiary)] py-2">No indexed files match this collection right now.</div>
+                        ) : (
+                          <div className="max-h-64 overflow-y-auto space-y-1 pr-1">
+                            <div className="font-mono text-[10px] text-[var(--text-tertiary)] pb-1">
+                              {items.length} matching file{items.length === 1 ? '' : 's'} in index
+                            </div>
+                            {items.map((n) => (
+                              <div
+                                key={n.id}
+                                className="flex items-center justify-between gap-3 rounded-[6px] px-2 py-1.5 hover:bg-[var(--bg-surface-hover)]"
+                              >
+                                <div className="min-w-0">
+                                  <div className="truncate text-xs font-medium text-[var(--text-primary)]">{n.name}</div>
+                                  <div className="truncate font-mono text-[10px] text-[var(--text-tertiary)]">{n.path}</div>
+                                </div>
+                                <div className="shrink-0 text-right font-mono text-[10px] text-[var(--text-secondary)] tabular-nums">
+                                  <div>{formatBytes(n.size)}</div>
+                                  {n.lockedBy && <div className="text-[var(--status-warn)]">locked</div>}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </Card>
+                );
+              })}
             </div>
           </div>
         </div>

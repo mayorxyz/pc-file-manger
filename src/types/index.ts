@@ -242,6 +242,19 @@ export interface AppHistoryRow {
   downloadsMB: number;
 }
 
+export interface ScreenTimeDay {
+  day: string;
+  date: string;
+  minutes: number;
+}
+
+export interface AppScreenTime {
+  id: string;
+  name: string;
+  publisher: string;
+  minutes: number;
+}
+
 export interface StartupEntry {
   id: string;
   name: string;

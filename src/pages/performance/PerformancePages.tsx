@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ChevronDown, ChevronRight, OctagonX, Play, Square, RotateCw } from 'lucide-react';
+import { ChevronDown, ChevronRight, Clock, OctagonX, Play, Square, RotateCw } from 'lucide-react';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { PageStateBoundary } from '../../components/layout/DevStatePanel';
 import { SectionLanding } from '../_shared/SectionLanding';
@@ -10,7 +10,7 @@ import { perfApi } from '../../api/perf';
 import { useTickerStore } from '../../store/ticker';
 import { toast } from '../../store/toasts';
 import { cn } from '../../lib/cn';
-import type { AppHistoryRow, PerfHardwareSpecs, ProcessItem, ServiceItem, StartupEntry, UserSession } from '../../types';
+import type { AppHistoryRow, AppScreenTime, PerfHardwareSpecs, ProcessItem, ScreenTimeDay, ServiceItem, StartupEntry, UserSession } from '../../types';
 
 export function PerformanceLandingPage() {
   const cpu = useTickerStore((s) => s.cpu);
@@ -541,6 +541,111 @@ export function AppHistoryPage() {
             { id: 'met', header: 'Metered', align: 'right', sortValue: (r) => r.meteredMB, cell: (r) => <span className="font-mono text-xs">{r.meteredMB} MB</span> },
           ]}
         />
+      </PageStateBoundary>
+    </div>
+  );
+}
+
+export function ScreenTimePage() {
+  const [days, setDays] = useState<ScreenTimeDay[]>([]);
+  const [apps, setApps] = useState<AppScreenTime[]>([]);
+
+  useEffect(() => {
+    perfApi.getScreenTime().then((d) => {
+      setDays(d.days);
+      setApps(d.apps);
+    });
+  }, []);
+
+  const formatHours = (minutes: number) => {
+    const h = Math.floor(minutes / 60);
+    const m = Math.round(minutes % 60);
+    return h > 0 ? `${h}h ${m}m` : `${m}m`;
+  };
+  const weekTotal = days.reduce((sum, d) => sum + d.minutes, 0);
+  const today = days[days.length - 1];
+  const maxDay = Math.max(...days.map((d) => d.minutes), 1);
+  const appTotal = apps.reduce((sum, a) => sum + a.minutes, 0);
+  const maxApp = Math.max(...apps.map((a) => a.minutes), 1);
+  const topApp = apps[0];
+
+  const stats = [
+    { label: 'TODAY', value: today ? formatHours(today.minutes) : '—', sublabel: 'Active screen time' },
+    { label: 'DAILY AVERAGE', value: days.length ? formatHours(Math.round(weekTotal / days.length)) : '—', sublabel: 'Last 7 days' },
+    { label: 'THIS WEEK', value: formatHours(weekTotal), sublabel: `${days.length} days tracked` },
+    { label: 'MOST USED APP', value: topApp ? topApp.name.split(' ')[0] : '—', sublabel: topApp ? formatHours(topApp.minutes) : 'No usage yet' },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        kicker="PERFORMANCE"
+        title="Screen time"
+        subtitle="Daily active time and the apps you used the most."
+      />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {stats.map((st) => (
+          <Card key={st.label} padding="sm" className="space-y-1">
+            <div className="font-mono-label">{st.label}</div>
+            <div className="text-lg font-semibold tabular-nums truncate">{st.value}</div>
+            <div className="text-[11px] text-[var(--text-tertiary)]">{st.sublabel}</div>
+          </Card>
+        ))}
+      </div>
+
+      <PageStateBoundary empty={days.length === 0} emptyTitle="No screen time recorded" emptyDescription="Active time accumulates while you use your PC.">
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+          <Card padding="md" className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Clock size={13} className="text-[var(--text-secondary)]" />
+                <span className="font-mono-label">LAST 7 DAYS</span>
+              </div>
+              <span className="font-mono text-[11px] text-[var(--text-tertiary)] tabular-nums">{formatHours(weekTotal)} total</span>
+            </div>
+            <div className="h-48 flex items-end gap-3">
+              {days.map((d) => (
+                <div key={d.date} className="flex-1 h-full flex flex-col items-center justify-end gap-1.5" title={`${d.day} ${d.date}: ${formatHours(d.minutes)}`}>
+                  <span className="font-mono text-[10px] text-[var(--text-secondary)] tabular-nums">{formatHours(d.minutes)}</span>
+                  <div className="w-full h-32 flex items-end">
+                    <div
+                      className="w-full max-w-[38px] mx-auto rounded-t-[4px] bg-[var(--accent-primary)] transition-[height] duration-300"
+                      style={{ height: `${Math.max(4, (d.minutes / maxDay) * 100)}%` }}
+                    />
+                  </div>
+                  <span className="font-mono-label">{d.day}</span>
+                </div>
+              ))}
+            </div>
+          </Card>
+
+          <Card padding="md" className="space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono-label">MOST USED APPS</span>
+              <span className="font-mono text-[11px] text-[var(--text-tertiary)] tabular-nums">{formatHours(appTotal)} this week</span>
+            </div>
+            {apps.length === 0 ? (
+              <div className="py-8 text-center text-xs text-[var(--text-tertiary)]">No app usage recorded yet.</div>
+            ) : (
+              apps.map((app, i) => (
+                <div key={app.id} className="space-y-1.5">
+                  <div className="flex items-center gap-2.5 text-xs">
+                    <span className="font-mono text-[10px] text-[var(--text-tertiary)] w-4 shrink-0 tabular-nums">{i + 1}</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="font-medium truncate">{app.name}</div>
+                      <div className="text-[10px] text-[var(--text-tertiary)] truncate">{app.publisher}</div>
+                    </div>
+                    <span className="font-mono text-[10px] shrink-0 tabular-nums">{formatHours(app.minutes)}</span>
+                    <span className="font-mono text-[10px] text-[var(--text-tertiary)] w-9 text-right shrink-0 tabular-nums">
+                      {appTotal ? Math.round((app.minutes / appTotal) * 100) : 0}%
+                    </span>
+                  </div>
+                  <ProgressBar segmented height="sm" value={(app.minutes / maxApp) * 100} />
+                </div>
+              ))
+            )}
+          </Card>
+        </div>
       </PageStateBoundary>
     </div>
   );

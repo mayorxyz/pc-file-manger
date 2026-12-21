@@ -3,6 +3,8 @@ import {
   mockPerfHardwareSpecs,
   mockProcesses,
   mockServices,
+  mockScreenTimeApps,
+  mockScreenTimeDays,
   mockStartupEntries,
   mockUserSessions,
 } from '../mock/perf';
@@ -12,6 +14,7 @@ export const perfApi = {
   getProcesses: () => mockDelay(mockProcesses),
   getProcess: (pid: number) => mockDelay(mockProcesses.find((p) => p.pid === pid) ?? mockProcesses[0]),
   getAppHistory: () => mockDelay(mockAppHistory),
+  getScreenTime: () => mockDelay({ days: mockScreenTimeDays, apps: mockScreenTimeApps }),
   getStartup: () => mockDelay(mockStartupEntries),
   getUsers: () => mockDelay(mockUserSessions),
   getServices: () => mockDelay(mockServices),

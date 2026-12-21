@@ -7,6 +7,7 @@ import type {
   ThemeMode,
   WidgetsGlobalSettings,
 } from '../types';
+import type { FolderViewPrefs } from '../types/vfs';
 import { mockDefaultExclusions } from '../mock/settings';
 import { mockDefaultPlacedWidgets, mockDefaultWidgetsGlobal } from '../mock/widgets';
 
@@ -78,14 +79,14 @@ interface SettingsState {
   showHidden: boolean;
   showExtensions: boolean;
   readOnlyMode: boolean;
-  folderViews: Record<string, { viewMode: 'details' | 'grid'; sortKey: 'name' | 'modified' | 'size' | 'kind'; sortDir: 'asc' | 'desc' }>;
+  folderViews: Record<string, FolderViewPrefs>;
   placedWidgets: PlacedWidgetConfig[];
   widgetGlobalSettings: WidgetsGlobalSettings;
   setTheme: (theme: ThemeMode) => void;
   setDensity: (density: DensityMode) => void;
   setAccent: (accent: AccentTone) => void;
   setFontSize: (fontSize: FontSizeMode) => void;
-  setFolderView: (path: string, prefs: { viewMode: 'details' | 'grid'; sortKey: 'name' | 'modified' | 'size' | 'kind'; sortDir: 'asc' | 'desc' }) => void;
+  setFolderView: (path: string, prefs: FolderViewPrefs) => void;
   update: (partial: Partial<Omit<SettingsState, 'setTheme' | 'setDensity' | 'setAccent' | 'setFontSize' | 'setFolderView' | 'update' | 'addExclusion' | 'removeExclusion' | 'addPlacedWidget' | 'removePlacedWidget' | 'updatePlacedWidget' | 'resetWidgetLayout' | 'updateWidgetGlobalSettings'>>) => void;
   addExclusion: (path: string) => void;
   removeExclusion: (path: string) => void;

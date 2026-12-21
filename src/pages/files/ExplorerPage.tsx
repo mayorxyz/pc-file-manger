@@ -3,10 +3,12 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   AlertTriangle,
+  AlignJustify,
   ArrowDown,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  ChevronDown,
   ChevronRight,
   Clipboard,
   Cloud,
@@ -27,8 +29,13 @@ import {
   FolderOpen,
   FolderPlus,
   GitCompare,
+  Grid2x2,
+  Grid3x3,
   HardDrive,
+  Image,
+  LayoutGrid,
   Link2,
+  List,
   Lock,
   MoreHorizontal,
   Music,
@@ -41,6 +48,7 @@ import {
   Shield,
   Smartphone,
   Star,
+  Table2,
   Tag,
   Terminal,
   Trash2,
@@ -60,7 +68,6 @@ import {
   Modal,
   Pill,
   ProgressBar,
-  SegmentedControl,
   Skeleton,
 } from '../../components/ui';
 import { CompressModal, ExtractModal, ArchiveTestModal } from '../../components/explorer/CompressExtractModals';
@@ -77,12 +84,14 @@ import {
   LockDetectorModal,
   PropertiesModal,
   QuickPreviewOverlay,
+  SidePreviewPane,
   TextEditorModal,
 } from '../../components/explorer/PropertiesAndPreview';
 import { BatchRenameModal } from '../../components/explorer/BatchRenameModal';
 import { CompareModal } from '../../components/explorer/CompareModal';
 import { TerminalPane } from '../../components/explorer/TerminalPane';
 import { useVfsStore } from '../../store/vfs';
+import { usePersonalizationStore } from '../../store/personalization';
 import { parentOfPath } from '../../lib/path';
 import { filesApi } from '../../api/files';
 import { useSettingsStore } from '../../store/settings';
@@ -92,7 +101,7 @@ import { formatBytes, formatDuration } from '../../lib/format';
 import { useMotion } from '../../lib/motion';
 import { cn } from '../../lib/cn';
 import type { ExplorerMetadata } from '../../types';
-import type { VfsNode, VfsSimulatedError } from '../../types/vfs';
+import type { FolderViewMode, VfsNode, VfsSimulatedError } from '../../types/vfs';
 
 interface ExplorerTab {
   id: string;
@@ -103,6 +112,29 @@ interface ExplorerTab {
 
 const ARCHIVE_EXTS = new Set(['zip', '7z', 'rar', 'tar', 'gz', 'iso']);
 const INVALID_NAME_RX = /[<>:"/\\|?*]/;
+
+const VIEW_OPTIONS: { value: FolderViewMode; label: string; description: string; icon: typeof AlignJustify }[] = [
+  { value: 'content', label: 'Content', description: 'Rows with file details', icon: AlignJustify },
+  { value: 'list', label: 'List', description: 'Compact multi-column list', icon: List },
+  { value: 'tiles', label: 'Tiles', description: 'Side-by-side tile cards', icon: LayoutGrid },
+  { value: 'details', label: 'Details', description: 'Table with sortable columns', icon: Table2 },
+  { value: 'small-icons', label: 'Small icons', description: 'Dense icon grid', icon: Grid3x3 },
+  { value: 'medium-icons', label: 'Medium icons', description: 'Balanced icon grid', icon: Grid2x2 },
+  { value: 'large-icons', label: 'Large icons', description: 'Big thumbnails with labels', icon: Image },
+];
+
+function normalizeViewMode(mode: string | undefined): FolderViewMode {
+  if (mode === 'grid') return 'medium-icons';
+  return VIEW_OPTIONS.some((opt) => opt.value === mode) ? (mode as FolderViewMode) : 'details';
+}
+
+function itemTypeLabel(node: VfsNode): string {
+  if (node.kind === 'folder') return 'Folder';
+  if (node.kind === 'archive') return node.ext ? `${node.ext.toUpperCase()} archive` : 'Archive';
+  if (node.kind === 'shortcut') return 'Shortcut';
+  if (node.kind === 'link') return 'Link';
+  return node.ext ? `${node.ext.toUpperCase()} file` : 'File';
+}
 
 function labelFromPath(p: string): string {
   const clean = p.replace(/\\+$/, '');
@@ -256,6 +288,7 @@ export function ExplorerPage() {
   const [selectMenuOpen, setSelectMenuOpen] = useState(false);
   const [undoMenuOpen, setUndoMenuOpen] = useState(false);
   const [viewMenuOpen, setViewMenuOpen] = useState(false);
+  const [viewModeMenuOpen, setViewModeMenuOpen] = useState(false);
   const [clipPopoverOpen, setClipPopoverOpen] = useState(false);
   const [transferPopoverOpen, setTransferPopoverOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; node: VfsNode | null } | null>(null);
@@ -287,6 +320,8 @@ export function ExplorerPage() {
   const [shredOpen, setShredOpen] = useState(false);
   const [propertiesOpen, setPropertiesOpen] = useState(false);
   const [previewNode, setPreviewNode] = useState<VfsNode | null>(null);
+  const setFolderIcon = usePersonalizationStore((s) => s.setFolderIcon);
+  const [sidePreviewOpen, setSidePreviewOpen] = useState(false);
   const [editorNode, setEditorNode] = useState<VfsNode | null>(null);
   const [lockNode, setLockNode] = useState<VfsNode | null>(null);
   const [folderPicker, setFolderPicker] = useState<{ open: boolean; mode: 'copy' | 'move' }>({ open: false, mode: 'copy' });
@@ -305,6 +340,9 @@ export function ExplorerPage() {
   const activeTab = tabs.find((t) => t.id === activeTabId) ?? tabs[0];
   const currentPath = activeTab?.path ?? '';
   const viewPrefs = folderViews[currentPath] ?? { viewMode: 'details', sortKey: 'name', sortDir: 'asc' };
+  const viewMode = normalizeViewMode(viewPrefs.viewMode);
+  const currentView = VIEW_OPTIONS.find((opt) => opt.value === viewMode) ?? VIEW_OPTIONS[3];
+  const CurrentViewIcon = currentView.icon;
 
   // Keep transfers ticking live
   useEffect(() => {
@@ -413,6 +451,10 @@ export function ExplorerPage() {
     });
   }, [rawItems, filterText, viewPrefs.sortKey, viewPrefs.sortDir]);
 
+  const displayItems = viewMode === 'details' ? visibleItems : visibleItems.slice(0, 600);
+  const hiddenByLimit = visibleItems.length - displayItems.length;
+  const emptyMessage = filterText ? `No items match "${filterText}".` : 'This folder is empty.';
+
   const otherPaneItems = useMemo(
     () => listChildren(otherPanePath, showHidden),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -424,10 +466,21 @@ export function ExplorerPage() {
     [visibleItems, selectedIds],
   );
   const primarySelected = selectedNodes[0] ?? null;
+  const primarySelectedId = primarySelected?.id ?? null;
+
+  // Open the side preview when a file is selected, fold it away when selection clears.
+  useEffect(() => {
+    setSidePreviewOpen(!!primarySelectedId);
+  }, [primarySelectedId]);
 
   const insideArchive = isArchivePath(currentPath);
   const insideCloud = isCloudPath(currentPath);
   const isPinned = pinned.some((p) => p.path.toLowerCase() === currentPath.toLowerCase());
+  const detailsGridTemplate = insideArchive
+    ? 'minmax(0, 1fr) clamp(50px, 14%, 100px) clamp(70px, 18%, 100px) clamp(34px, 9%, 68px)'
+    : insideCloud
+      ? 'minmax(0, 1fr) clamp(70px, 16%, 130px) clamp(82px, 20%, 100px) clamp(48px, 10%, 90px)'
+      : 'minmax(0, 1fr) clamp(70px, 16%, 135px) clamp(48px, 10%, 90px) clamp(32px, 8%, 80px)';
   const currentArchiveNode = useMemo(() => {
     if (!insideArchive) return null;
     const match = currentPath.match(/^(.*?\.(?:zip|7z|rar|iso))/i);
@@ -515,6 +568,50 @@ export function ExplorerPage() {
     setRenamingId(null);
     setRenameWarning(null);
   };
+
+  const renderName = (node: VfsNode, className = 'truncate') => {
+    if (renamingId === node.id) {
+      return (
+        <input
+          ref={renameInputRef}
+          value={renameDraft}
+          onChange={(e) => { setRenameDraft(e.target.value); setRenameWarning(null); }}
+          onBlur={commitRename}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') commitRename();
+            if (e.key === 'Escape') { setRenamingId(null); setRenameWarning(null); }
+          }}
+          onClick={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
+          title={renameWarning ?? undefined}
+          className={cn(
+            'w-full min-w-0 flex-1 px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border font-mono text-[11px] outline-none',
+            renameWarning ? 'border-[var(--status-crit)]' : 'border-[var(--border-strong)]',
+          )}
+        />
+      );
+    }
+    return (
+      <span className={cn('min-w-0', className)} title={node.name}>
+        <HighlightText text={stripDisplayExt(node, showExtensions)} query={filterText} />
+      </span>
+    );
+  };
+
+  const itemEvents = (node: VfsNode) => ({
+    draggable: true,
+    onDragStart: (e: React.DragEvent) => handleDragStart(e, node),
+    onDragEnd: () => { setDragState(null); setDropTarget(null); },
+    onClick: (e: React.MouseEvent) => { e.stopPropagation(); handleRowClick(e, node); },
+    onDoubleClick: () => handleOpenNode(node),
+    onContextMenu: (e: React.MouseEvent) => { e.stopPropagation(); openContextMenu(e, node); },
+  });
+
+  const limitNote = hiddenByLimit > 0 ? (
+    <div className="px-3 py-2 text-center font-mono text-[10px] text-[var(--text-tertiary)]">
+      Showing first {displayItems.length} of {visibleItems.length} items. Switch to Details for the full virtualized list.
+    </div>
+  ) : null;
 
   // Queue large transfers (>3 items or >50 MB)
   const queueOrRunTransfer = (ids: string[], destDir: string, op: 'copy' | 'move') => {
@@ -613,6 +710,7 @@ export function ExplorerPage() {
   useEffect(() => {
     const onClick = () => {
       setContextMenu(null);
+      setViewModeMenuOpen(false);
     };
     window.addEventListener('click', onClick);
     return () => window.removeEventListener('click', onClick);
@@ -872,6 +970,13 @@ export function ExplorerPage() {
         {node && item('Choose another app…', () => setOpenWithOtherOpen(true))}
         {node?.kind === 'folder' && item('Open in new tab', () => openNewTab(node.path))}
         {node?.kind === 'folder' && item('Open in other pane', () => { setDualPane(true); setOtherPanePath(node.path); })}
+        {node?.kind === 'folder' && item('Set custom icon…', () => {
+          const currentIcon = usePersonalizationStore.getState().settings.icons.folderIcons[node.path] ?? '';
+          const value = window.prompt('Icon name (leave empty to clear)', currentIcon);
+          if (value === null) return;
+          setFolderIcon(node.path, value);
+          toast.show(value.trim() ? 'Custom icon set' : 'Custom icon cleared', node.name);
+        })}
         {item('Open in terminal here', () => { setTerminalOpen(true); if (node?.kind === 'folder') navigateTo(node.path); }, false, false, <Terminal size={13} />)}
         {isScript && item('Run script in terminal', () => { setTerminalOpen(true); setRunTrigger({ seq: Date.now(), command: `./${node.name}` }); })}
 
@@ -999,15 +1104,57 @@ export function ExplorerPage() {
             >
               {dualPane ? 'Dual pane' : 'Single pane'}
             </Button>
-            <SegmentedControl
-              size="sm"
-              value={viewPrefs.viewMode}
-              onChange={(m) => setFolderView(currentPath, { ...viewPrefs, viewMode: m })}
-              options={[
-                { value: 'details', label: 'Details' },
-                { value: 'grid', label: 'Grid' },
-              ]}
-            />
+            <div className="relative">
+              <Button
+                size="sm"
+                variant="secondary"
+                iconLeft={<CurrentViewIcon size={13} />}
+                iconRight={<ChevronDown size={12} className="opacity-60" />}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setViewModeMenuOpen((v) => !v);
+                }}
+                title="Change folder view"
+                aria-expanded={viewModeMenuOpen}
+                aria-haspopup="menu"
+              >
+                {currentView.label}
+              </Button>
+              {viewModeMenuOpen && (
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="absolute right-0 top-full mt-1 z-50 w-60 p-1.5 rounded-[var(--radius-control)] bg-[var(--bg-surface)] border border-[var(--border-strong)] shadow-lg"
+                >
+                  <div className="font-mono-label px-2 py-1">VIEW MODE</div>
+                  {VIEW_OPTIONS.map((opt) => {
+                    const Icon = opt.icon;
+                    const active = opt.value === viewMode;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => {
+                          setFolderView(currentPath, { ...viewPrefs, viewMode: opt.value });
+                          setViewModeMenuOpen(false);
+                        }}
+                        className={cn(
+                          'w-full flex items-center gap-2.5 px-2 py-1.5 rounded-[5px] text-left cursor-pointer',
+                          active ? 'bg-[var(--bg-surface-active)]' : 'hover:bg-[var(--bg-surface-hover)]',
+                        )}
+                      >
+                        <Icon size={14} className={active ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-xs font-medium text-[var(--text-primary)]">{opt.label}</span>
+                          <span className="block text-[10px] text-[var(--text-tertiary)]">{opt.description}</span>
+                        </span>
+                        {active && <span className="w-1.5 h-1.5 rounded-full bg-[var(--text-primary)] shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         }
       />
@@ -1249,11 +1396,15 @@ export function ExplorerPage() {
               <Button size="sm" variant="ghost" disabled={selectedIds.length === 0 || readOnlyMode || insideArchive} iconLeft={<Flame size={13} />} onClick={() => setShredOpen(true)}>
                 Shred
               </Button>
-              {primarySelected && (
-                <Button size="sm" variant="ghost" iconLeft={<Eye size={13} />} onClick={() => setPreviewNode(primarySelected)}>
-                  Preview
-                </Button>
-              )}
+              <Button
+                size="sm"
+                variant={sidePreviewOpen ? 'primary' : 'ghost'}
+                iconLeft={<Eye size={13} />}
+                onClick={() => setSidePreviewOpen((v) => !v)}
+                title={sidePreviewOpen ? 'Fold preview pane' : 'Open preview pane'}
+              >
+                Preview
+              </Button>
 
               {/* View options */}
               <div className="relative ml-auto">
@@ -1313,9 +1464,9 @@ export function ExplorerPage() {
           )}
 
           {/* Main 3-column workspace */}
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-stretch">
+          <div className="grid grid-cols-[220px_minmax(0,1fr)] gap-3 items-start">
             {/* Sidebar */}
-            <Card padding="sm" className="xl:col-span-2 space-y-3 text-xs max-h-[540px] overflow-y-auto">
+            <Card padding="sm" className="sticky top-3 h-fit space-y-3 text-xs max-h-[540px] overflow-y-auto">
               {/* Pinned */}
               <div className="space-y-0.5">
                 <div className="font-mono-label px-2 mb-1">PINNED</div>
@@ -1475,8 +1626,14 @@ export function ExplorerPage() {
               </div>
             </Card>
 
-            {/* Primary (+ optional Secondary) file pane */}
-            <div className={cn('min-w-0 grid gap-3', dualPane ? 'xl:col-span-10 grid-cols-1 md:grid-cols-2' : 'xl:col-span-10 grid-cols-1')}>
+            {/* Primary (+ optional Secondary) file pane + side preview */}
+            <div
+              className={cn(
+                'min-w-0 grid gap-3',
+                sidePreviewOpen ? 'grid-cols-[minmax(0,1fr)_300px]' : 'grid-cols-1',
+              )}
+            >
+              <div className={cn('min-w-0 grid gap-3', dualPane ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1')}>
               {/* Primary pane */}
               <Card
                 padding="none"
@@ -1495,18 +1652,12 @@ export function ExplorerPage() {
                   <div className="p-4 space-y-2.5">
                     {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-7 w-full" />)}
                   </div>
-                ) : viewPrefs.viewMode === 'details' ? (
+                ) : viewMode === 'details' ? (
                   <>
                     {/* Header row */}
                     <div
-                      className={cn(
-                        'grid items-center gap-2 px-3 py-2 border-b border-[var(--border-hairline)] bg-[var(--bg-surface-subtle)] font-mono text-[10.5px] text-[var(--text-tertiary)] select-none shrink-0',
-                        insideArchive
-                          ? 'grid-cols-[1fr_100px_100px_68px]'
-                          : insideCloud
-                            ? 'grid-cols-[1fr_130px_100px_90px]'
-                            : 'grid-cols-[1fr_135px_90px_80px]',
-                      )}
+                      className="grid items-center gap-2 px-3 py-2 border-b border-[var(--border-hairline)] bg-[var(--bg-surface-subtle)] font-mono text-[10.5px] text-[var(--text-tertiary)] select-none shrink-0"
+                      style={{ gridTemplateColumns: detailsGridTemplate }}
                     >
                       <button type="button" onClick={() => toggleSort('name')} className="text-left cursor-pointer hover:text-[var(--text-primary)]">NAME</button>
                       {insideArchive ? (
@@ -1562,14 +1713,10 @@ export function ExplorerPage() {
                                   width: '100%',
                                   height: vRow.size,
                                   transform: `translateY(${vRow.start}px)`,
+                                  gridTemplateColumns: detailsGridTemplate,
                                 }}
                                 className={cn(
                                   'grid items-center gap-2 px-3 border-b border-[var(--border-hairline)] text-xs cursor-pointer select-none',
-                                  insideArchive
-                                    ? 'grid-cols-[1fr_100px_100px_68px]'
-                                    : insideCloud
-                                      ? 'grid-cols-[1fr_130px_100px_90px]'
-                                      : 'grid-cols-[1fr_135px_90px_80px]',
                                   isSel ? 'bg-[var(--bg-surface-active)]' : 'hover:bg-[var(--bg-surface-hover)]',
                                   node.attrs.hidden && 'opacity-60',
                                 )}
@@ -1633,33 +1780,242 @@ export function ExplorerPage() {
                       )}
                     </div>
                   </>
-                ) : (
-                  <div className="flex-1 overflow-y-auto p-3 grid grid-cols-2 sm:grid-cols-4 gap-2.5 content-start">
-                    {visibleItems.slice(0, 120).map((node) => {
-                      const isSel = selectedIds.includes(node.id);
-                      return (
-                        <div
-                          key={node.id}
-                          draggable
-                          onDragStart={(e) => handleDragStart(e, node)}
-                          onClick={(e) => { e.stopPropagation(); handleRowClick(e, node); }}
-                          onDoubleClick={() => handleOpenNode(node)}
-                          onContextMenu={(e) => { e.stopPropagation(); openContextMenu(e, node); }}
-                          className={cn(
-                            'p-2.5 rounded-[var(--radius-control)] border cursor-pointer select-none',
-                            isSel ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)]' : 'border-[var(--border-hairline)] hover:bg-[var(--bg-surface-hover)]',
-                          )}
-                        >
-                          <div className="h-14 rounded-[6px] bg-[var(--bg-surface-subtle)] flex items-center justify-center mb-1.5">
-                            {fileIcon(node, 24)}
-                          </div>
-                          <div className="text-xs font-medium truncate">
-                            <HighlightText text={stripDisplayExt(node, showExtensions)} query={filterText} />
-                          </div>
-                          <div className="font-mono text-[10px] text-[var(--text-tertiary)]">{node.kind === 'folder' ? 'Folder' : formatBytes(node.size)}</div>
+                ) : viewMode === 'content' ? (
+                  <div className="flex-1 overflow-y-auto">
+                    {visibleItems.length === 0 ? (
+                      <div className="py-16 text-center text-xs text-[var(--text-tertiary)]">{emptyMessage}</div>
+                    ) : (
+                      <>
+                        <div className="sticky top-0 z-10 grid grid-cols-[1fr_64px] sm:grid-cols-[1fr_118px_72px] gap-3 px-3 py-2 border-b border-[var(--border-hairline)] bg-[var(--bg-surface-subtle)] font-mono text-[10.5px] text-[var(--text-tertiary)] select-none">
+                          <span>NAME</span>
+                          <span className="hidden sm:block">MODIFIED</span>
+                          <span className="text-right">SIZE</span>
                         </div>
-                      );
-                    })}
+                        <div className="divide-y divide-[var(--border-hairline)]">
+                          {displayItems.map((node) => {
+                            const isSel = selectedIds.includes(node.id);
+                            return (
+                              <div
+                                key={node.id}
+                                {...itemEvents(node)}
+                                className={cn(
+                                  'flex items-center gap-3 px-3 py-2 cursor-pointer select-none',
+                                  isSel ? 'bg-[var(--bg-surface-active)]' : 'hover:bg-[var(--bg-surface-hover)]',
+                                  node.attrs.hidden && 'opacity-60',
+                                )}
+                              >
+                                <div className="w-9 h-9 shrink-0 rounded-[6px] bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)] flex items-center justify-center">
+                                  {fileIcon(node, 20)}
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-1.5 min-w-0">
+                                    {renderName(node, 'truncate text-xs font-medium')}
+                                    {node.encrypted && <Lock size={11} className="text-[var(--status-warn)] shrink-0" />}
+                                    {node.lockedBy && <Pill tone="warning">Locked</Pill>}
+                                    {node.corrupt && <Pill tone="critical">CRC</Pill>}
+                                  </div>
+                                  <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[10px] text-[var(--text-tertiary)]">
+                                    <span>{itemTypeLabel(node)}</span>
+                                    {node.tags.slice(0, 3).map((tg) => <span key={tg}>#{tg}</span>)}
+                                  </div>
+                                </div>
+                                <span className="hidden sm:block w-[118px] shrink-0 truncate font-mono text-[11px] text-[var(--text-secondary)]">{node.modified}</span>
+                                <span className="w-[64px] sm:w-[72px] shrink-0 text-right font-mono text-[11px] tabular-nums text-[var(--text-secondary)]">
+                                  {node.kind === 'folder' ? '—' : formatBytes(node.size)}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                        {limitNote}
+                      </>
+                    )}
+                  </div>
+                ) : viewMode === 'list' ? (
+                  <div className="flex-1 overflow-y-auto p-2">
+                    {visibleItems.length === 0 ? (
+                      <div className="py-16 text-center text-xs text-[var(--text-tertiary)]">{emptyMessage}</div>
+                    ) : (
+                      <>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-2 gap-y-0.5 content-start">
+                          {displayItems.map((node) => {
+                            const isSel = selectedIds.includes(node.id);
+                            return (
+                              <div
+                                key={node.id}
+                                {...itemEvents(node)}
+                                className={cn(
+                                  'flex items-center gap-2 h-8 px-2 rounded-[5px] border border-transparent cursor-pointer select-none text-xs',
+                                  isSel ? 'bg-[var(--bg-surface-active)] border-[var(--border-strong)]' : 'hover:bg-[var(--bg-surface-hover)]',
+                                  node.attrs.hidden && 'opacity-60',
+                                )}
+                              >
+                                {fileIcon(node, 15)}
+                                <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                                  {renderName(node, 'truncate font-medium')}
+                                  {node.encrypted && <Lock size={10} className="text-[var(--status-warn)] shrink-0" />}
+                                  {node.lockedBy && <Lock size={10} className="text-[var(--status-warn)] shrink-0" />}
+                                </div>
+                                <span className="shrink-0 font-mono text-[10px] text-[var(--text-tertiary)] tabular-nums">
+                                  {node.kind === 'folder' ? '' : formatBytes(node.size)}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                        {limitNote}
+                      </>
+                    )}
+                  </div>
+                ) : viewMode === 'tiles' ? (
+                  <div className="flex-1 overflow-y-auto p-3">
+                    {visibleItems.length === 0 ? (
+                      <div className="py-16 text-center text-xs text-[var(--text-tertiary)]">{emptyMessage}</div>
+                    ) : (
+                      <>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 content-start">
+                          {displayItems.map((node) => {
+                            const isSel = selectedIds.includes(node.id);
+                            return (
+                              <div
+                                key={node.id}
+                                {...itemEvents(node)}
+                                className={cn(
+                                  'flex items-center gap-3 p-3 rounded-[var(--radius-control)] border cursor-pointer select-none',
+                                  isSel ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)]' : 'border-[var(--border-hairline)] hover:bg-[var(--bg-surface-hover)]',
+                                  node.attrs.hidden && 'opacity-60',
+                                )}
+                              >
+                                <div className="w-11 h-11 shrink-0 rounded-[8px] bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)] flex items-center justify-center">
+                                  {fileIcon(node, 24)}
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-1.5 min-w-0">
+                                    {renderName(node, 'truncate text-xs font-medium')}
+                                    {node.encrypted && <Lock size={10} className="text-[var(--status-warn)] shrink-0" />}
+                                    {node.lockedBy && <Lock size={10} className="text-[var(--status-warn)] shrink-0" />}
+                                  </div>
+                                  <div className="mt-0.5 truncate font-mono text-[10px] text-[var(--text-tertiary)]">
+                                    {node.kind === 'folder' ? `Folder · ${node.modified}` : `${formatBytes(node.size)} · ${itemTypeLabel(node)}`}
+                                  </div>
+                                  {node.tags.length > 0 && (
+                                    <div className="mt-1 flex flex-wrap gap-1.5 font-mono text-[10px] text-[var(--text-tertiary)]">
+                                      {node.tags.slice(0, 3).map((tg) => <span key={tg}>#{tg}</span>)}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                        {limitNote}
+                      </>
+                    )}
+                  </div>
+                ) : viewMode === 'small-icons' ? (
+                  <div className="flex-1 overflow-y-auto p-3">
+                    {visibleItems.length === 0 ? (
+                      <div className="py-16 text-center text-xs text-[var(--text-tertiary)]">{emptyMessage}</div>
+                    ) : (
+                      <>
+                        <div className="grid grid-cols-[repeat(auto-fill,minmax(88px,1fr))] gap-1.5 content-start">
+                          {displayItems.map((node) => {
+                            const isSel = selectedIds.includes(node.id);
+                            return (
+                              <div
+                                key={node.id}
+                                {...itemEvents(node)}
+                                className={cn(
+                                  'flex flex-col items-center gap-1.5 px-2 py-2 rounded-[var(--radius-control)] border cursor-pointer select-none text-center',
+                                  isSel ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)]' : 'border-[var(--border-hairline)] hover:bg-[var(--bg-surface-hover)]',
+                                  node.attrs.hidden && 'opacity-60',
+                                )}
+                              >
+                                <div className="h-7 w-7 flex items-center justify-center">{fileIcon(node, 20)}</div>
+                                <div className="w-full min-w-0 flex items-start justify-center gap-1">
+                                  {renderName(node, 'line-clamp-2 break-words text-[11px] font-medium leading-tight')}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                        {limitNote}
+                      </>
+                    )}
+                  </div>
+                ) : viewMode === 'medium-icons' ? (
+                  <div className="flex-1 overflow-y-auto p-3">
+                    {visibleItems.length === 0 ? (
+                      <div className="py-16 text-center text-xs text-[var(--text-tertiary)]">{emptyMessage}</div>
+                    ) : (
+                      <>
+                        <div className="grid grid-cols-[repeat(auto-fill,minmax(122px,1fr))] gap-2 content-start">
+                          {displayItems.map((node) => {
+                            const isSel = selectedIds.includes(node.id);
+                            return (
+                              <div
+                                key={node.id}
+                                {...itemEvents(node)}
+                                className={cn(
+                                  'flex flex-col gap-1.5 p-2.5 rounded-[var(--radius-control)] border cursor-pointer select-none',
+                                  isSel ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)]' : 'border-[var(--border-hairline)] hover:bg-[var(--bg-surface-hover)]',
+                                  node.attrs.hidden && 'opacity-60',
+                                )}
+                              >
+                                <div className="h-20 rounded-[6px] bg-[var(--bg-surface-subtle)] flex items-center justify-center">
+                                  {fileIcon(node, 36)}
+                                </div>
+                                <div className="flex items-center gap-1 min-w-0">
+                                  {renderName(node, 'truncate text-xs font-medium')}
+                                  {node.lockedBy && <Lock size={9} className="text-[var(--status-warn)] shrink-0" />}
+                                </div>
+                                <div className="font-mono text-[10px] text-[var(--text-tertiary)] truncate">
+                                  {node.kind === 'folder' ? 'Folder' : formatBytes(node.size)}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                        {limitNote}
+                      </>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex-1 overflow-y-auto p-3">
+                    {visibleItems.length === 0 ? (
+                      <div className="py-16 text-center text-xs text-[var(--text-tertiary)]">{emptyMessage}</div>
+                    ) : (
+                      <>
+                        <div className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-3 content-start">
+                          {displayItems.map((node) => {
+                            const isSel = selectedIds.includes(node.id);
+                            return (
+                              <div
+                                key={node.id}
+                                {...itemEvents(node)}
+                                className={cn(
+                                  'flex flex-col items-center gap-2 p-3 rounded-[var(--radius-control)] border cursor-pointer select-none text-center',
+                                  isSel ? 'border-[var(--border-strong)] bg-[var(--bg-surface-active)]' : 'border-[var(--border-hairline)] hover:bg-[var(--bg-surface-hover)]',
+                                  node.attrs.hidden && 'opacity-60',
+                                )}
+                              >
+                                <div className="h-28 w-full rounded-[6px] bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)] flex items-center justify-center">
+                                  {fileIcon(node, 56)}
+                                </div>
+                                <div className="w-full flex items-center justify-center gap-1">
+                                  {renderName(node, 'line-clamp-2 break-words text-[13px] font-medium leading-snug')}
+                                  {node.lockedBy && <Lock size={10} className="text-[var(--status-warn)] shrink-0" />}
+                                </div>
+                                <div className="w-full truncate font-mono text-[10px] text-[var(--text-tertiary)]">
+                                  {node.kind === 'folder' ? `Folder · ${node.modified}` : `${formatBytes(node.size)} · ${itemTypeLabel(node)}`}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                        {limitNote}
+                      </>
+                    )}
                   </div>
                 )}
               </Card>
@@ -1702,6 +2058,18 @@ export function ExplorerPage() {
                     ))}
                   </div>
                 </Card>
+              )}
+              </div>
+
+              {sidePreviewOpen && (
+                <SidePreviewPane
+                  item={primarySelected}
+                  siblings={visibleItems}
+                  onNavigate={(n) => setSelectedIds([n.id])}
+                  onOpenEditor={(n) => setEditorNode(n)}
+                  onExpand={() => { if (primarySelected) setPreviewNode(primarySelected); }}
+                  onClose={() => setSidePreviewOpen(false)}
+                />
               )}
             </div>
           </div>
