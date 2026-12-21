@@ -136,7 +136,7 @@ export function HomePage() {
                     <div className="text-[15px] font-semibold text-[var(--text-primary)] mt-1 tabular-nums">
                       {drive ? `${formatBytes(drive.usedBytes, 1)} used on ${drive.letter}` : '—'}
                       <span className="ml-2 text-xs font-normal text-[var(--text-secondary)] group-hover:text-[var(--text-primary)] transition-colors">
-                        View breakdown →
+                        View breakdown 
                       </span>
                     </div>
                   </div>
@@ -159,9 +159,7 @@ export function HomePage() {
             </Link>
 
             <Card className="lg:col-span-4 flex flex-col justify-between">
-              <div className="flex items-center justify-between">
-                <span className="font-mono-label">Now</span>
-                <Pill tone="running">Sampling 1s</Pill>
+              <div className="flex items-center justify-between">      
               </div>
               <div className="my-2 flex justify-center">
                 <GaugeArc value={cpu} label="CPU LOAD" size={208} />

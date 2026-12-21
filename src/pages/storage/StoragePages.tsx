@@ -60,7 +60,7 @@ export function StorageLandingPage() {
                 <ChevronRight size={12} className="transition-transform group-hover:translate-x-0.5" />
               </div>
               <span className="text-[11px] font-medium text-[var(--text-secondary)] group-hover:text-[var(--text-primary)] transition-colors">
-                View storage breakdown →
+                View storage breakdown
               </span>
             </div>
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 mt-1.5">

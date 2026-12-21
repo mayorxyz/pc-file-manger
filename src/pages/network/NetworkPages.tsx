@@ -442,7 +442,7 @@ export function NetworkLandingPage() {
             <div className="flex items-center justify-between">
               <span className="font-mono-label">PER-APP DATA USAGE</span>
               <Link to="/network/usage" className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline">
-                View all apps →
+                View all apps
               </Link>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">

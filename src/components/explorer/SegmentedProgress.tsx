@@ -1,3 +1,5 @@
+import { useAnimatedProgress } from '../../lib/useAnimatedProgress';
+
 interface SegmentedProgressProps {
   /** Progress value from 0 to 100. */
   value: number;
@@ -14,7 +16,11 @@ const COLOR = {
   crit: 'var(--status-crit)',
 } as const;
 
-/** A row of small segments that fill from left to right. */
+/**
+ * A row of small segments that fill from left to right.
+ * The value animates continuously so segments fill one after another in order
+ * instead of jumping all at once.
+ */
 export function SegmentedProgress({
   value,
   segments = 40,
@@ -24,6 +30,7 @@ export function SegmentedProgress({
   const color = COLOR[tone];
   const pct = Math.min(100, Math.max(0, value));
   const segmentCount = Math.max(1, Math.floor(segments));
+  const display = useAnimatedProgress(pct, segmentCount);
 
   return (
     <div
@@ -35,7 +42,7 @@ export function SegmentedProgress({
       style={{ gridTemplateColumns: `repeat(${segmentCount}, minmax(0, 1fr))` }}
     >
       {Array.from({ length: segmentCount }, (_, i) => {
-        const fill = Math.min(1, Math.max(0, (pct / 100) * segmentCount - i));
+        const fill = Math.min(1, Math.max(0, (display / 100) * segmentCount - i));
         const filling = active && fill > 0 && fill < 1;
 
         return (
@@ -44,7 +51,7 @@ export function SegmentedProgress({
             className="relative block aspect-square overflow-hidden rounded-[3px] bg-[var(--bg-surface-active)]"
           >
             <span
-              className="absolute inset-y-0 left-0 transition-[width] duration-500 ease-linear"
+              className="absolute inset-y-0 left-0"
               style={{
                 width: `${fill * 100}%`,
                 background: color,

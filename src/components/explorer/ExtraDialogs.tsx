@@ -452,68 +452,155 @@ export function ConflictCompareModal({
   onApply: (decisions: Record<string, 'replace' | 'skip' | 'keep_both'>) => void;
 }) {
   const [decisions, setDecisions] = useState<Record<string, 'replace' | 'skip' | 'keep_both'>>({});
-  const [applyAll, setApplyAll] = useState(false);
+  const [currentIndex, setCurrentIndex] = useState(0);
 
   useEffect(() => {
     const map: Record<string, 'replace' | 'skip' | 'keep_both'> = {};
     conflicts.forEach((c) => { map[c.id] = c.resolution; });
     setDecisions(map);
+    setCurrentIndex(0);
   }, [conflicts, open]);
 
-  const setChoice = (id: string, choice: 'replace' | 'skip' | 'keep_both') => {
-    if (applyAll) {
-      const next: Record<string, 'replace' | 'skip' | 'keep_both'> = {};
-      conflicts.forEach((c) => { next[c.id] = choice; });
-      setDecisions(next);
+  const total = conflicts.length;
+  const safeIndex = Math.min(Math.max(0, currentIndex), Math.max(0, total - 1));
+  const current: VfsConflictItem | undefined = conflicts[safeIndex];
+  const currentChoice = current ? decisions[current.id] ?? current.resolution : 'replace';
+
+  const setChoice = (choice: 'replace' | 'skip' | 'keep_both') => {
+    if (!current) return;
+    setDecisions((prev) => ({ ...prev, [current.id]: choice }));
+  };
+
+  // Apply only the currently selected conflict, then move to the next one.
+  const applySelected = () => {
+    if (!current) return;
+    const next = { ...decisions, [current.id]: currentChoice };
+    setDecisions(next);
+    if (safeIndex < total - 1) {
+      setCurrentIndex(safeIndex + 1);
     } else {
-      setDecisions((prev) => ({ ...prev, [id]: choice }));
+      onApply(next);
+      onClose();
     }
   };
+
+  // Apply the currently selected choice to every remaining conflict.
+  const applyForAll = () => {
+    if (!current) return;
+    const next: Record<string, 'replace' | 'skip' | 'keep_both'> = {};
+    conflicts.forEach((c) => { next[c.id] = currentChoice; });
+    setDecisions(next);
+    onApply(next);
+    onClose();
+  };
+
+  const OPTIONS: { value: 'replace' | 'skip' | 'keep_both'; label: string; hint: string }[] = [
+    { value: 'replace', label: 'Replace destination', hint: 'Overwrite the existing file' },
+    { value: 'skip', label: 'Skip file', hint: 'Keep the destination as-is' },
+    { value: 'keep_both', label: 'Keep both', hint: 'Save source with a new name' },
+  ];
 
   return (
     <Modal
       open={open}
       onClose={onClose}
       title={title}
-      subtitle={`${conflicts.length} destination conflict(s) found`}
+      subtitle={total > 1 ? `Conflict ${safeIndex + 1} of ${total}` : `${total} destination conflict`}
       size="lg"
       footer={
-        <div className="w-full flex items-center justify-between gap-2">
-          <Checkbox checked={applyAll} onChange={setApplyAll} label="Apply choice to all" />
+        <div className="w-full flex flex-wrap items-center justify-end gap-2">
           <div className="flex items-center gap-2">
             <Button variant="secondary" onClick={onClose}>Cancel</Button>
-            <Button variant="primary" onClick={() => { onApply(decisions); onClose(); }}>Apply choices</Button>
+            <Button variant={total > 1 ? 'secondary' : 'primary'} onClick={applySelected}>
+              Apply
+            </Button>
+            {total > 1 && (
+              <Button variant="primary" onClick={applyForAll}>
+                Apply for all
+              </Button>
+            )}
           </div>
         </div>
       }
     >
-      <div className="divide-y divide-[var(--border-hairline)]">
-        {conflicts.map((c) => (
-          <div key={c.id} className="py-3 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-mono text-xs font-semibold">{c.name}</span>
-              <Select
-                value={decisions[c.id] ?? 'replace'}
-                onChange={(e) => setChoice(c.id, e.target.value as 'replace' | 'skip' | 'keep_both')}
-              >
-                <option value="replace">Replace destination</option>
-                <option value="skip">Skip file</option>
-                <option value="keep_both">Keep both</option>
-              </Select>
+      {current && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="font-mono text-xs font-semibold truncate">{current.name}</span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] font-mono">
-              <div className="p-2 rounded-[6px] bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)]">
-                <div className="text-[var(--text-tertiary)]">SOURCE · {formatBytes(c.sourceSize)} · {c.sourceModified}</div>
-                {c.sourcePreview && <pre className="mt-1 whitespace-pre-wrap text-[10px] text-[var(--text-secondary)]">{c.sourcePreview}</pre>}
+            {total > 1 && (
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={safeIndex === 0}
+                  onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
+                >
+                  Previous
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={safeIndex >= total - 1}
+                  onClick={() => setCurrentIndex((i) => Math.min(total - 1, i + 1))}
+                >
+                  Next
+                </Button>
               </div>
-              <div className="p-2 rounded-[6px] bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)]">
-                <div className="text-[var(--text-tertiary)]">DESTINATION · {formatBytes(c.destSize)} · {c.destModified}</div>
-                {c.destPreview && <pre className="mt-1 whitespace-pre-wrap text-[10px] text-[var(--text-secondary)]">{c.destPreview}</pre>}
-              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {OPTIONS.map((opt) => {
+              const selected = currentChoice === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setChoice(opt.value)}
+                  className={`text-left rounded-[var(--radius-control)] border px-3 py-2 transition-colors cursor-pointer ${
+                    selected
+                      ? 'border-[var(--border-strong)] bg-[var(--bg-surface-hover)]'
+                      : 'border-[var(--border-hairline)] hover:border-[var(--border-strong)]'
+                  }`}
+                >
+                  <div className="text-xs font-medium text-[var(--text-primary)]">{opt.label}</div>
+                  <div className="text-[10px] text-[var(--text-tertiary)] mt-0.5">{opt.hint}</div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] font-mono">
+            <div className="p-2 rounded-[6px] bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)]">
+              <div className="text-[var(--text-tertiary)]">SOURCE · {formatBytes(current.sourceSize)} · {current.sourceModified}</div>
+              {current.sourcePreview && <pre className="mt-1 whitespace-pre-wrap text-[10px] text-[var(--text-secondary)]">{current.sourcePreview}</pre>}
+            </div>
+            <div className="p-2 rounded-[6px] bg-[var(--bg-surface-subtle)] border border-[var(--border-hairline)]">
+              <div className="text-[var(--text-tertiary)]">DESTINATION · {formatBytes(current.destSize)} · {current.destModified}</div>
+              {current.destPreview && <pre className="mt-1 whitespace-pre-wrap text-[10px] text-[var(--text-secondary)]">{current.destPreview}</pre>}
             </div>
           </div>
-        ))}
-      </div>
+
+          {total > 1 && (
+            <div className="flex items-center justify-center gap-1.5">
+              {conflicts.map((c, index) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  aria-label={`Conflict ${index + 1}: ${c.name}`}
+                  onClick={() => setCurrentIndex(index)}
+                  className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                    index === safeIndex ? 'w-5 bg-[var(--text-primary)]' : 'w-1.5 bg-[var(--surface-active, var(--border-strong))]'
+                  }`}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </Modal>
   );
 }

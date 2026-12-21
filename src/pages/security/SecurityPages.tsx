@@ -168,12 +168,28 @@ export function StartupAuditPage() {
 
 /* ───────────────────────── Permissions ───────────────────────── */
 
-function PermCell({ icon, label, value }: { icon: React.ReactNode; label: string; value: string | null | undefined }) {
+function PermCell({
+  icon,
+  label,
+  value,
+  onToggle,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string | null | undefined;
+  onToggle: () => void;
+}) {
   const used = !!value;
   return (
-    <div
-      className={`rounded-[var(--radius-control)] border px-3.5 py-3 ${
-        used ? 'border-[var(--border-strong)] bg-[var(--bg-canvas)]' : 'border-[var(--border-hairline)] opacity-60'
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-pressed={used}
+      title={used ? `Revoke ${label.toLowerCase()} access` : `Allow ${label.toLowerCase()} access`}
+      className={`w-full text-left rounded-[var(--radius-control)] border px-3.5 py-3 transition-colors cursor-pointer ${
+        used
+          ? 'border-[var(--border-strong)] bg-[var(--bg-canvas)] hover:border-[var(--status-crit)]'
+          : 'border-[var(--border-hairline)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface-hover)]'
       }`}
     >
       <div className="flex items-center gap-2 text-[12px] text-[var(--text-secondary)] mb-1.5">
@@ -183,8 +199,10 @@ function PermCell({ icon, label, value }: { icon: React.ReactNode; label: string
       <div className={`text-[13px] ${used ? 'font-medium tabular-nums' : 'text-[var(--text-tertiary)]'}`}>
         {value ?? 'No access'}
       </div>
-      {used && <div className="text-[11px] text-[var(--text-tertiary)] mt-0.5">last used</div>}
-    </div>
+      <div className="text-[11px] text-[var(--text-tertiary)] mt-0.5">
+        {used ? 'last used · click to revoke' : 'click to allow'}
+      </div>
+    </button>
   );
 }
 
@@ -196,6 +214,24 @@ export function PermissionsPage() {
   }, []);
 
   const withAccess = rows.filter((r) => r.camera || r.microphone || r.location);
+
+  const togglePermission = (id: string, key: 'camera' | 'microphone' | 'location', label: string) => {
+    const current = rows.find((x) => x.id === id);
+    const granted = !current?.[key];
+    setRows((prev) => prev.map((x) => (x.id === id ? { ...x, [key]: x[key] ? null : 'Just now' } : x)));
+    toast.show(`${granted ? 'Allowed' : 'Revoked'} ${label.toLowerCase()} for ${current?.app ?? 'App'}`);
+  };
+
+  const allowAll = (id: string, app: string) => {
+    setRows((prev) =>
+      prev.map((x) =>
+        x.id === id
+          ? { ...x, camera: x.camera ?? 'Just now', microphone: x.microphone ?? 'Just now', location: x.location ?? 'Just now' }
+          : x,
+      ),
+    );
+    toast.success(`Allowed all permissions for ${app}`);
+  };
 
   return (
     <div className="space-y-6">
@@ -211,26 +247,32 @@ export function PermissionsPage() {
       <div className="space-y-3">
         {rows.map((r) => {
           const has = !!(r.camera || r.microphone || r.location);
+          const allGranted = !!(r.camera && r.microphone && r.location);
           return (
             <Card key={r.id} className="space-y-4 transition-colors duration-200 hover:border-[var(--border-strong)]">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="font-semibold text-[15px]">{r.app}</span>
-                <Button
-                  size="sm"
-                  variant="danger"
-                  disabled={!has}
-                  onClick={() => {
-                    setRows((p) => p.map((x) => (x.id === r.id ? { ...x, camera: null, microphone: null, location: null } : x)));
-                    toast.show(`Revoked permissions for ${r.app}`);
-                  }}
-                >
-                  Revoke all
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button size="sm" variant="secondary" disabled={allGranted} onClick={() => allowAll(r.id, r.app)}>
+                    Allow all
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    disabled={!has}
+                    onClick={() => {
+                      setRows((p) => p.map((x) => (x.id === r.id ? { ...x, camera: null, microphone: null, location: null } : x)));
+                      toast.show(`Revoked permissions for ${r.app}`);
+                    }}
+                  >
+                    Revoke all
+                  </Button>
+                </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <PermCell icon={<Camera size={14} />} label="Camera" value={r.camera} />
-                <PermCell icon={<Mic size={14} />} label="Microphone" value={r.microphone} />
-                <PermCell icon={<MapPin size={14} />} label="Location" value={r.location} />
+                <PermCell icon={<Camera size={14} />} label="Camera" value={r.camera} onToggle={() => togglePermission(r.id, 'camera', 'Camera')} />
+                <PermCell icon={<Mic size={14} />} label="Microphone" value={r.microphone} onToggle={() => togglePermission(r.id, 'microphone', 'Microphone')} />
+                <PermCell icon={<MapPin size={14} />} label="Location" value={r.location} onToggle={() => togglePermission(r.id, 'location', 'Location')} />
               </div>
             </Card>
           );

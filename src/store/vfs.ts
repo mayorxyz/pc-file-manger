@@ -980,6 +980,10 @@ export const useVfsStore = create<VfsState>((set, get) => {
       set((s) => ({
         transfers: s.transfers.map((job) => {
           if (job.status !== 'Running') return job;
+          // Never finish (or keep advancing) while destination conflicts are unresolved.
+          if (job.conflicts && job.conflicts.length > 0) {
+            return { ...job, status: 'Paused', speedMBs: 0, etaSec: 0 };
+          }
           const speed = Math.max(38, Number((job.speedMBs + (Math.random() - 0.45) * 16).toFixed(1)));
           const added = speed * 1000 * 1000 * 0.45;
           const nextCopied = Math.min(job.totalBytes, job.copiedBytes + added);

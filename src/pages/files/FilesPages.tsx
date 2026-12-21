@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   Folder,
@@ -109,7 +109,7 @@ export function FileSearchPage() {
       <PageHeader kicker="FILES" title="Search" subtitle="Search names, paths, and saved filter queries across indexed drives." />
       <PageStateBoundary>
         <div className="flex flex-col lg:flex-row lg:items-start gap-4">
-          <Card className="w-full lg:w-[220px] lg:shrink-0 space-y-2 lg:sticky lg:top-[100px] lg:max-h-[calc(100vh-var(--titlebar-height)-124px)] lg:overflow-y-auto">
+          <Card className="w-full lg:w-[220px] lg:shrink-0 space-y-2 lg:sticky lg:top-[100px] max-h-[360px] overflow-y-auto">
             <div className="font-mono-label mb-2">SAVED SEARCHES</div>
             {saved.map((s) => (
               <button
@@ -522,6 +522,23 @@ export function TransfersPage() {
   }, [tickTransfers]);
 
   const conflictJob = jobs.find((j) => j.id === conflictJobId) ?? null;
+  const autoOpenedConflicts = useRef<Set<string>>(new Set());
+
+  // Surface conflicts automatically before a transfer can complete.
+  useEffect(() => {
+    if (conflictJobId) return;
+    const pending = jobs.find(
+      (j) =>
+        (j.conflicts?.length ?? 0) > 0 &&
+        j.status !== 'Completed' &&
+        j.status !== 'Cancelled' &&
+        !autoOpenedConflicts.current.has(j.id),
+    );
+    if (pending) {
+      autoOpenedConflicts.current.add(pending.id);
+      setConflictJobId(pending.id);
+    }
+  }, [jobs, conflictJobId]);
 
   return (
     <div className="space-y-6">
@@ -538,7 +555,13 @@ export function TransfersPage() {
                   job={j}
                   isFirst={idx === 0}
                   isLast={idx === jobs.length - 1}
-                  onToggle={() => updateTransfer(j.id, { status: j.status === 'Running' ? 'Paused' : 'Running' })}
+                  onToggle={() => {
+                    if (j.status !== 'Running' && (j.conflicts?.length ?? 0) > 0) {
+                      setConflictJobId(j.id);
+                      return;
+                    }
+                    updateTransfer(j.id, { status: j.status === 'Running' ? 'Paused' : 'Running' });
+                  }}
                   onRetry={() => {
                     updateTransfer(j.id, { status: 'Running', errorMessage: undefined, speedMBs: j.speedMBs });
                     toast.success('Resumed transfer', j.name);
@@ -566,7 +589,10 @@ export function TransfersPage() {
         onApply={(decisions) => {
           if (conflictJob) {
             resolveTransferConflicts(conflictJob.id, decisions);
-            updateTransfer(conflictJob.id, { conflicts: [] });
+            updateTransfer(conflictJob.id, {
+              conflicts: [],
+              status: conflictJob.status === 'Paused' || conflictJob.status === 'Running' ? 'Running' : conflictJob.status,
+            });
             toast.success('Conflict choices applied', conflictJob.name);
           }
         }}
