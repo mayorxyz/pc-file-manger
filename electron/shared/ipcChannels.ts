@@ -73,6 +73,8 @@ export const IPC = {
   FILES_COPY_START: 'files:copyStart',
   FILES_MOVE_START: 'files:moveStart',
   FILES_TRANSFER_CANCEL: 'files:transferCancel',
+  FILES_TRANSFER_PAUSE: 'files:transferPause',
+  FILES_TRANSFER_RESUME: 'files:transferResume',
   FILES_TRANSFER_PROGRESS: 'files:transferProgress',
   FILES_TRASH: 'files:trash',
   FILES_DELETE_PERMANENT: 'files:deletePermanent',
@@ -80,6 +82,7 @@ export const IPC = {
   FILES_REVEAL: 'files:reveal',
   FILES_PICK_FOLDER: 'files:pickFolder',
   FILES_PICK_FILE: 'files:pickFile',
+  FILES_PICK_FILES: 'files:pickFiles',
   FILES_HASH: 'files:hash',
   FILES_ARCHIVE_TEST: 'files:archiveTest',
   FILES_SEARCH_START: 'files:searchStart',
@@ -158,6 +161,10 @@ export const IPC = {
   WIDGETS_SNAPSHOT: 'widgets:snapshot',
   WIDGETS_LAYOUT_GET: 'widgets:layoutGet',
   WIDGETS_LAYOUT_SAVE: 'widgets:layoutSave',
+  WIDGETS_OPEN_WINDOW: 'widgets:openWindow',
+  WIDGETS_CLOSE_WINDOW: 'widgets:closeWindow',
+  WIDGETS_UPDATE_WINDOW: 'widgets:updateWindow',
+  WIDGETS_LIST_OPEN_WINDOWS: 'widgets:listOpenWindows',
 
   // Settings
   SETTINGS_GET: 'settings:get',

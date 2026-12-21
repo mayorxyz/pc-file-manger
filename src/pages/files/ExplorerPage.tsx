@@ -91,7 +91,9 @@ import { BatchRenameModal } from '../../components/explorer/BatchRenameModal';
 import { CompareModal } from '../../components/explorer/CompareModal';
 import { TerminalPane } from '../../components/explorer/TerminalPane';
 import { useVfsStore } from '../../store/vfs';
+import { useTransferStore } from '../../store/transfers';
 import { usePersonalizationStore } from '../../store/personalization';
+import { isDesktopApp } from '../../lib/desktop';
 import { parentOfPath } from '../../lib/path';
 import { filesApi } from '../../api/files';
 import { useSettingsStore } from '../../store/settings';
@@ -613,13 +615,24 @@ export function ExplorerPage() {
     </div>
   ) : null;
 
-  // Queue large transfers (>3 items or >50 MB)
+  // Run real transfers via Electron transferWorker + floating Transfer UI popup when in desktop mode
   const queueOrRunTransfer = (ids: string[], destDir: string, op: 'copy' | 'move') => {
     if (!ensureWritable()) return;
     const items = nodes.filter((n) => ids.includes(n.id));
     if (items.length === 0) return;
     const totalBytes = items.reduce((s, n) => s + n.size, 0);
     const shouldQueue = items.length > 3 || totalBytes > 50 * 1000 * 1000;
+    const isRealOsPath = (p: string) => /^[a-zA-Z]:[\\/]/.test(p) || p.startsWith('/');
+
+    if (isDesktopApp() && isRealOsPath(destDir) && items.every((it) => isRealOsPath(it.path))) {
+      void useTransferStore.getState().startTransfer({
+        mode: op,
+        sources: items.map((it) => it.path),
+        destinationDir: destDir,
+        verify: true,
+      });
+      return;
+    }
 
     const run = () => {
       const res = op === 'copy' ? copyNodes(ids, destDir, 'keep_both') : moveNodes(ids, destDir, 'keep_both');
@@ -631,13 +644,13 @@ export function ExplorerPage() {
             source: currentPath,
             destination: destDir,
             totalBytes: Math.max(totalBytes, 1024),
-            copiedBytes: Math.round(totalBytes * 0.15),
+            copiedBytes: 0,
             filesTotal: items.length,
-            filesDone: 1,
+            filesDone: 0,
             currentFile: items[0].name,
-            speedMBs: 128,
-            etaSec: Math.max(2, Math.ceil((totalBytes * 0.85) / (128 * 1000 * 1000))),
-            status: 'Running',
+            speedMBs: 0,
+            etaSec: 0,
+            status: 'Paused',
             verifyAfterCopy: true,
           });
           toast.success('Added to transfers', `${items.length} items → ${labelFromPath(destDir)}`);
@@ -2146,24 +2159,42 @@ export function ExplorerPage() {
                 </button>
                 {transferPopoverOpen && (
                   <div className="absolute right-0 bottom-full mb-2 z-50 w-80 p-2.5 rounded-[var(--radius-control)] bg-[var(--bg-surface)] border border-[var(--border-strong)] shadow-lg space-y-2">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="font-mono-label">TRANSFERS QUEUE</span>
-                      <button type="button" onClick={() => navigate('/files/transfers')} className="inline-flex items-center gap-1 text-[10px] hover:underline cursor-pointer">
-                        Open all <ExternalLink size={10} />
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTransferPopoverOpen(false);
+                            useTransferStore.getState().openPicker('copy');
+                          }}
+                          className="text-[10px] font-medium text-[var(--accent-primary)] hover:underline cursor-pointer"
+                        >
+                          Transfer files…
+                        </button>
+                        <button type="button" onClick={() => navigate('/files/transfers')} className="inline-flex items-center gap-1 text-[10px] hover:underline cursor-pointer">
+                          Open all <ExternalLink size={10} />
+                        </button>
+                      </div>
                     </div>
-                    {transfers.slice(0, 4).map((t) => {
-                      const pct = Math.round((t.copiedBytes / Math.max(1, t.totalBytes)) * 100);
-                      return (
-                        <div key={t.id} className="space-y-1 text-[11px]">
-                          <div className="flex justify-between gap-2">
-                            <span className="truncate font-medium">{t.name}</span>
-                            <span className="text-[var(--text-tertiary)] shrink-0">{t.status === 'Running' ? `${pct}% · ${formatDuration(t.etaSec)}` : t.status}</span>
+                    {transfers.length === 0 ? (
+                      <div className="py-2 text-center text-[11px] text-[var(--text-tertiary)]">
+                        No transfers yet. Use Transfer files… to start one.
+                      </div>
+                    ) : (
+                      transfers.slice(0, 4).map((t) => {
+                        const pct = Math.round((t.copiedBytes / Math.max(1, t.totalBytes)) * 100);
+                        return (
+                          <div key={t.id} className="space-y-1 text-[11px]">
+                            <div className="flex justify-between gap-2">
+                              <span className="truncate font-medium">{t.name}</span>
+                              <span className="text-[var(--text-tertiary)] shrink-0">{t.status === 'Running' ? `${pct}% · ${formatDuration(t.etaSec)}` : t.status}</span>
+                            </div>
+                            <ProgressBar value={pct} height="sm" tone={t.status === 'Failed' ? 'crit' : t.status === 'Completed' ? 'good' : 'default'} />
                           </div>
-                          <ProgressBar value={pct} height="sm" tone={t.status === 'Failed' ? 'crit' : t.status === 'Completed' ? 'good' : 'default'} />
-                        </div>
-                      );
-                    })}
+                        );
+                      })
+                    )}
                   </div>
                 )}
               </div>

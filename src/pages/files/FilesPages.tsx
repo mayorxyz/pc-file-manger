@@ -16,6 +16,8 @@ import { DataTable, NavCard } from '../../components/data';
 import { ConflictCompareModal } from '../../components/explorer/ExtraDialogs';
 import { TransferCard } from '../../components/explorer/TransferCard';
 import { useVfsStore } from '../../store/vfs';
+import { useTransferStore } from '../../store/transfers';
+import { getDesktopApi } from '../../lib/desktop';
 import { filesApi } from '../../api/files';
 import { storageApi } from '../../api/storage';
 import { formatBytes } from '../../lib/format';
@@ -588,15 +590,48 @@ export function TransfersPage() {
     }
   }, [jobs, conflictJobId]);
 
+  const openTransferPicker = useTransferStore((s) => s.openPicker);
+  const pauseReal = useTransferStore((s) => s.pauseTransfer);
+  const resumeReal = useTransferStore((s) => s.resumeTransfer);
+  const cancelReal = useTransferStore((s) => s.cancelTransfer);
+  const dismissReal = useTransferStore((s) => s.dismissJob);
+  const isRealJob = useTransferStore((s) => s.isRealJob);
+
   return (
     <div className="space-y-6">
-      <PageHeader kicker="FILES" title="Transfers" subtitle="Copy, move, and archive queue synced with Explorer" />
+      <PageHeader
+        kicker="FILES"
+        title="Transfers"
+        subtitle="Copy, move, and archive queue synced with Explorer"
+        actions={
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="primary"
+              iconLeft={<Plus size={14} />}
+              onClick={() => openTransferPicker('copy')}
+            >
+              Transfer files…
+            </Button>
+          </div>
+        }
+      />
       <PageStateBoundary>
         <div className="space-y-4">
           {jobs.length === 0 ? (
-            <Card className="py-12 text-center text-xs text-[var(--text-tertiary)]">No transfers in queue.</Card>
+            <Card className="py-12 text-center space-y-3">
+              <div className="text-xs text-[var(--text-tertiary)]">
+                No transfers in queue. Start a real copy or move using DiskPilot's transfer popup.
+              </div>
+              <div className="flex justify-center">
+                <Button size="sm" variant="secondary" iconLeft={<Plus size={13} />} onClick={() => openTransferPicker('copy')}>
+                  Transfer files…
+                </Button>
+              </div>
+            </Card>
           ) : (
             jobs.map((j, idx) => {
+              const real = isRealJob(j.id);
               return (
                 <TransferCard
                   key={j.id}
@@ -608,18 +643,39 @@ export function TransfersPage() {
                       setConflictJobId(j.id);
                       return;
                     }
+                    if (real) {
+                      void (j.status === 'Running' ? pauseReal(j.id) : resumeReal(j.id));
+                      return;
+                    }
                     updateTransfer(j.id, { status: j.status === 'Running' ? 'Paused' : 'Running' });
                   }}
                   onRetry={() => {
+                    if (real) {
+                      void resumeReal(j.id);
+                      return;
+                    }
                     updateTransfer(j.id, { status: 'Running', errorMessage: undefined, speedMBs: j.speedMBs });
                     toast.success('Resumed transfer', j.name);
                   }}
                   onMove={(direction) => reorderTransfer(j.id, direction)}
                   onRemove={() => {
+                    if (real) {
+                      if (j.status === 'Running' || j.status === 'Paused') {
+                        void cancelReal(j.id);
+                      }
+                      dismissReal(j.id);
+                    }
                     removeTransfer(j.id);
                     toast.show('Removed job', j.name);
                   }}
-                  onOpen={() => navigate('/files/explorer')}
+                  onOpen={() => {
+                    const api = getDesktopApi();
+                    if (real && api) {
+                      void api.files.openPath(j.destination).catch(() => navigate('/files/explorer'));
+                    } else {
+                      navigate('/files/explorer');
+                    }
+                  }}
                   onResolve={() => setConflictJobId(j.id)}
                   onVerify={(enabled) => updateTransfer(j.id, { verifyAfterCopy: enabled })}
                 />

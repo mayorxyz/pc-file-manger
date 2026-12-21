@@ -71,13 +71,70 @@ export const networkService = {
     const totalTx = arr.reduce((s, n) => s + (n.tx_bytes || 0), 0);
     const dailyBurnGB = Number(((totalRx + totalTx) / 1024 ** 3).toFixed(2));
     const limit = store.get('dataLimit');
+    const capGB = limit.unit === 'GB' ? limit.limitValue : Number((limit.limitValue / 1024).toFixed(2));
+
+    const history = store.get('networkUsageHistory') ?? [];
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const existingIdx = history.findIndex((h) => h.date === todayKey);
+    if (existingIdx >= 0) {
+      history[existingIdx] = { date: todayKey, rxBytes: totalRx, txBytes: totalTx };
+    } else {
+      history.push({ date: todayKey, rxBytes: totalRx, txBytes: totalTx });
+    }
+    store.set('networkUsageHistory', history.slice(-30));
+
+    const toMB = (bytes: number) => Number((bytes / 1024 ** 2).toFixed(1));
+    const toGB = (bytes: number) => Number((bytes / 1024 ** 3).toFixed(2));
+    const daysLeft = Math.max(
+      0,
+      30 - new Date().getDate(),
+    );
+
+    const bundle = {
+      planName: limit.enabled ? `${limit.limitValue} ${limit.unit} ${limit.period} cap` : 'Metered tracking',
+      billingPeriod: `${limit.period} window`,
+      capGB,
+      usedGB: dailyBurnGB,
+      daysLeft,
+      dailyBurnGB,
+      warnThresholdPct: limit.warnThresholdPct ?? 80,
+      criticalThresholdPct: 95,
+      dailyCapAlertGB: capGB > 0 ? Number((capGB / 30).toFixed(1)) : 0,
+    };
+
+    const totalUsage = {
+      today: {
+        unit: 'MB' as const,
+        buckets: arr.map((n) => ({
+          label: n.iface || 'NIC',
+          download: toMB(n.rx_bytes || 0),
+          upload: toMB(n.tx_bytes || 0),
+        })),
+      },
+      '7d': {
+        unit: 'GB' as const,
+        buckets: history.slice(-7).map((h) => ({
+          label: h.date.slice(5),
+          download: toGB(h.rxBytes),
+          upload: toGB(h.txBytes),
+        })),
+      },
+      '30d': {
+        unit: 'GB' as const,
+        buckets: history.slice(-30).map((h) => ({
+          label: h.date.slice(5),
+          download: toGB(h.rxBytes),
+          upload: toGB(h.txBytes),
+        })),
+      },
+    };
 
     return {
       totalRxBytes: totalRx,
       totalTxBytes: totalTx,
       dailyBurnGB,
       usedGB: dailyBurnGB,
-      capGB: limit.unit === 'GB' ? limit.limitValue : Number((limit.limitValue / 1024).toFixed(2)),
+      capGB,
       interfaces: arr.map((n) => ({
         iface: n.iface,
         rxBytes: n.rx_bytes || 0,
@@ -86,6 +143,9 @@ export const networkService = {
         txSec: n.tx_sec || 0,
       })),
       dataLimit: limit,
+      bundle,
+      totalUsage,
+      appUsage: [],
     };
   },
 

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { app, ipcMain, shell, type BrowserWindow } from 'electron';
 import { IPC } from '../../shared/ipcChannels';
-import type { ApiResult, DiagnosticsReport, HandlerPingResult } from '../../shared/apiContract';
+import type { ApiResult, DiagnosticsReport, HandlerPingResult, WidgetWindowConfig } from '../../shared/apiContract';
 import { isProcessElevated, requestElevatedRelaunch } from '../utils/admin';
 import { getLastError, getLogDir, getLogFilePath, logger } from '../utils/logger';
 import { getAllSettings, resetSettings, setSetting, store } from '../services/storeService';
@@ -79,6 +79,10 @@ export interface HandlerRegistryOptions {
   onSettingsChanged: (key: string, value: unknown) => void;
   preloadPath?: string;
   distIndexPath?: string;
+  openWidgetWindow?: (cfg: WidgetWindowConfig) => WidgetWindowConfig;
+  closeWidgetWindow?: (id: string) => boolean;
+  updateWidgetWindow?: (id: string, changes: Partial<WidgetWindowConfig>) => boolean;
+  listOpenWidgetWindows?: () => string[];
 }
 
 const registeredChannels: string[] = [];
@@ -390,12 +394,21 @@ export function registerIpcHandlers(opts: HandlerRegistryOptions): void {
     activeWorkers.get(String(jobId))?.postMessage('cancel');
     return true;
   }));
+  safeHandle(IPC.FILES_TRANSFER_PAUSE, wrap('files:transferPause', (jobId) => {
+    activeWorkers.get(String(jobId))?.postMessage('pause');
+    return true;
+  }));
+  safeHandle(IPC.FILES_TRANSFER_RESUME, wrap('files:transferResume', (jobId) => {
+    activeWorkers.get(String(jobId))?.postMessage('resume');
+    return true;
+  }));
   safeHandle(IPC.FILES_TRASH, wrap('files:trash', (paths) => filesService.trash(paths as string[])));
   safeHandle(IPC.FILES_DELETE_PERMANENT, wrap('files:deletePermanent', (paths) => filesService.deletePermanent(paths as string[])));
   safeHandle(IPC.FILES_OPEN, wrap('files:open', (p) => filesService.openPath(String(p))));
   safeHandle(IPC.FILES_REVEAL, wrap('files:reveal', (p) => filesService.revealInExplorer(String(p))));
   safeHandle(IPC.FILES_PICK_FOLDER, wrap('files:pickFolder', (t) => filesService.pickFolder(t ? String(t) : undefined)));
   safeHandle(IPC.FILES_PICK_FILE, wrap('files:pickFile', (t) => filesService.pickFile(t ? String(t) : undefined)));
+  safeHandle(IPC.FILES_PICK_FILES, wrap('files:pickFiles', (t) => filesService.pickFiles(t ? String(t) : undefined)));
   safeHandle(IPC.FILES_HASH, wrap('files:hash', (p, algo) => filesService.computeHash(String(p), (algo as 'SHA-256') || 'SHA-256')));
   safeHandle(IPC.FILES_ARCHIVE_TEST, wrap('files:archiveTest', (p) => filesService.testArchive(String(p))));
   safeHandle(IPC.FILES_SEARCH_START, wrap('files:searchStart', (rootPath, query, options) => {
@@ -502,6 +515,21 @@ export function registerIpcHandlers(opts: HandlerRegistryOptions): void {
   safeHandle(IPC.WIDGETS_SNAPSHOT, wrap('widgets:snapshot', () => widgetsService.getSnapshot()));
   safeHandle(IPC.WIDGETS_LAYOUT_GET, wrap('widgets:layoutGet', () => widgetsService.getLayout()));
   safeHandle(IPC.WIDGETS_LAYOUT_SAVE, wrap('widgets:layoutSave', (l) => widgetsService.saveLayout(l as { placed: unknown[]; global: unknown })));
+  safeHandle(IPC.WIDGETS_OPEN_WINDOW, wrap('widgets:openWindow', (cfg) => {
+    if (!opts.openWidgetWindow) throw new Error('Widget windows unavailable');
+    return opts.openWidgetWindow(cfg as WidgetWindowConfig);
+  }));
+  safeHandle(IPC.WIDGETS_CLOSE_WINDOW, wrap('widgets:closeWindow', (id) => {
+    if (!opts.closeWidgetWindow) return false;
+    return opts.closeWidgetWindow(String(id));
+  }));
+  safeHandle(IPC.WIDGETS_UPDATE_WINDOW, wrap('widgets:updateWindow', (id, changes) => {
+    if (!opts.updateWidgetWindow) return false;
+    return opts.updateWidgetWindow(String(id), (changes ?? {}) as Partial<WidgetWindowConfig>);
+  }));
+  safeHandle(IPC.WIDGETS_LIST_OPEN_WINDOWS, wrap('widgets:listOpenWindows', () => {
+    return opts.listOpenWidgetWindows ? opts.listOpenWidgetWindows() : [];
+  }));
 
   // Settings
   safeHandle(IPC.SETTINGS_GET, wrap('settings:get', () => getAllSettings()));

@@ -44,6 +44,13 @@ export function StandaloneWidgetPage() {
     };
   }, []);
 
+  const placedIdParam = searchParams.get('placedId');
+  const hydrateFromDesktop = useSettingsStore((s) => s.hydrateFromDesktop);
+
+  useEffect(() => {
+    hydrateFromDesktop().catch(() => undefined);
+  }, [hydrateFromDesktop]);
+
   useEffect(() => {
     Promise.all([widgetsApi.getCatalog(), widgetsApi.getSizeDimensions()]).then(([cat, d]) => {
       setMeta(cat.find((w) => w.id === id) ?? null);
@@ -53,16 +60,21 @@ export function StandaloneWidgetPage() {
 
   if (!meta || !dims) return null;
 
-  const placed = placedWidgets.find((p) => p.widgetId === meta.id);
+  const placed =
+    (placedIdParam ? placedWidgets.find((p) => p.id === placedIdParam) : undefined) ??
+    placedWidgets.find((p) => p.widgetId === meta.id);
   const sizeParam = searchParams.get('size') as WidgetSize | null;
   const size: WidgetSize =
     sizeParam && meta.availableSizes.includes(sizeParam)
       ? sizeParam
       : (placed?.size ?? meta.defaultSize);
   const { width, height } = dims[size];
+  const canDrag = !(placed?.locked ?? false);
 
   return (
-    <div className="fixed inset-0 flex items-center justify-center bg-transparent overflow-hidden">
+    <div
+      className={`fixed inset-0 flex items-center justify-center bg-transparent overflow-hidden select-none ${canDrag ? 'widget-drag' : ''}`}
+    >
       <div style={{ width, height }} className="shrink-0">
         <WidgetRenderer
           meta={meta}
@@ -79,7 +91,7 @@ export function StandaloneWidgetPage() {
             placed
               ? async () => {
                   await closeWidgetWindow(placed.id);
-                  navigate('/widgets');
+                  if (!window.api) navigate('/widgets');
                 }
               : undefined
           }

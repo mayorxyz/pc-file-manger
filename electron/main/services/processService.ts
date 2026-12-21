@@ -60,7 +60,7 @@ export const processService = {
   },
 
   async getHardwareSpecs() {
-    const [cpu, mem, memLayout, diskLayout, netIfaces, graphics, battery, time] =
+    const [cpu, mem, memLayout, diskLayout, netIfaces, graphics, battery, time, procs] =
       await Promise.all([
         si.cpu().catch(() => null),
         si.mem().catch(() => null),
@@ -70,6 +70,7 @@ export const processService = {
         si.graphics().catch(() => null),
         si.battery().catch(() => null),
         si.time().catch(() => ({ uptime: 0 })),
+        si.processes().catch(() => null),
       ]);
     const list = Array.isArray(netIfaces) ? netIfaces : [netIfaces];
     const activeNet = list.find((n) => n && !n.internal && n.ip4) ?? list[0];
@@ -85,8 +86,8 @@ export const processService = {
       cpuCores: cpu?.physicalCores ?? 0,
       cpuThreads: cpu?.cores ?? 0,
       cpuBaseGHz: cpu?.speed ?? 0,
-      cpuProcesses: 0,
-      cpuThreadsCount: 0,
+      cpuProcesses: procs?.all ?? procs?.list?.length ?? 0,
+      cpuThreadsCount: procs?.running ?? 0,
       cpuHandles: 0,
       cpuUptime: `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`,
       cpuCacheSummary: cpu?.cache

@@ -103,6 +103,8 @@ const api: DiskPilotDesktopApi = {
     startCopy: (sources, dest, verify) => ipcRenderer.invoke(IPC.FILES_COPY_START, sources, dest, verify),
     startMove: (sources, dest, verify) => ipcRenderer.invoke(IPC.FILES_MOVE_START, sources, dest, verify),
     cancelTransfer: (jobId) => ipcRenderer.invoke(IPC.FILES_TRANSFER_CANCEL, jobId),
+    pauseTransfer: (jobId) => ipcRenderer.invoke(IPC.FILES_TRANSFER_PAUSE, jobId),
+    resumeTransfer: (jobId) => ipcRenderer.invoke(IPC.FILES_TRANSFER_RESUME, jobId),
     onTransferProgress: (cb) => subscribe<TransferProgressEvent>(IPC.FILES_TRANSFER_PROGRESS, cb),
     trash: (paths) => ipcRenderer.invoke(IPC.FILES_TRASH, paths),
     deletePermanent: (paths) => ipcRenderer.invoke(IPC.FILES_DELETE_PERMANENT, paths),
@@ -110,6 +112,7 @@ const api: DiskPilotDesktopApi = {
     revealInExplorer: (p) => ipcRenderer.invoke(IPC.FILES_REVEAL, p),
     pickFolder: (t) => ipcRenderer.invoke(IPC.FILES_PICK_FOLDER, t),
     pickFile: (t) => ipcRenderer.invoke(IPC.FILES_PICK_FILE, t),
+    pickFiles: (t) => ipcRenderer.invoke(IPC.FILES_PICK_FILES, t),
     computeHash: (p, algo) => ipcRenderer.invoke(IPC.FILES_HASH, p, algo),
     testArchive: (p) => ipcRenderer.invoke(IPC.FILES_ARCHIVE_TEST, p),
     startSearch: (root, q, opts) => ipcRenderer.invoke(IPC.FILES_SEARCH_START, root, q, opts),
@@ -195,6 +198,10 @@ const api: DiskPilotDesktopApi = {
     getSnapshot: () => ipcRenderer.invoke(IPC.WIDGETS_SNAPSHOT),
     getLayout: () => ipcRenderer.invoke(IPC.WIDGETS_LAYOUT_GET),
     saveLayout: (l) => ipcRenderer.invoke(IPC.WIDGETS_LAYOUT_SAVE, l),
+    openWindow: (cfg) => ipcRenderer.invoke(IPC.WIDGETS_OPEN_WINDOW, cfg),
+    closeWindow: (id) => ipcRenderer.invoke(IPC.WIDGETS_CLOSE_WINDOW, id),
+    updateWindow: (id, changes) => ipcRenderer.invoke(IPC.WIDGETS_UPDATE_WINDOW, id, changes),
+    listOpenWindows: () => ipcRenderer.invoke(IPC.WIDGETS_LIST_OPEN_WINDOWS),
   },
 
   settings: {

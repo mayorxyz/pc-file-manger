@@ -44,6 +44,19 @@ body {
   -webkit-app-region: no-drag;
 }
 
+.widget-drag {
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+.widget-drag button,
+.widget-drag a,
+.widget-drag input,
+.widget-drag select,
+.widget-drag [role='button'] {
+  -webkit-app-region: no-drag;
+}
+
 /* Refined focus ring */
 :focus-visible {
   outline: 2px solid var(--border-focus);

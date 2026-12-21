@@ -88,7 +88,25 @@ export interface TransferProgressEvent {
   totalBytes: number;
   speedMBs: number;
   status: 'Running' | 'Paused' | 'Completed' | 'Cancelled' | 'Error';
+  currentFile?: string;
+  filesDone?: number;
+  filesTotal?: number;
   error?: string;
+}
+
+export interface WidgetWindowConfig {
+  id: string;
+  widgetId: string;
+  monitorId: string;
+  size: 'Small' | 'Medium' | 'Large';
+  x: number;
+  y: number;
+  style?: 'solid' | 'glass';
+  opacity?: number;
+  locked?: boolean;
+  alwaysOnTop?: boolean;
+  clickThrough?: boolean;
+  refreshIntervalSec?: number;
 }
 
 export interface HandlerPingResult {
@@ -205,6 +223,8 @@ export interface DiskPilotDesktopApi {
     startCopy: (sources: string[], destinationDir: string, verify?: boolean) => Promise<ApiResult<{ jobId: string }>>;
     startMove: (sources: string[], destinationDir: string, verify?: boolean) => Promise<ApiResult<{ jobId: string }>>;
     cancelTransfer: (jobId: string) => Promise<ApiResult<boolean>>;
+    pauseTransfer: (jobId: string) => Promise<ApiResult<boolean>>;
+    resumeTransfer: (jobId: string) => Promise<ApiResult<boolean>>;
     onTransferProgress: (cb: (ev: TransferProgressEvent) => void) => () => void;
     trash: (paths: string[]) => Promise<ApiResult<{ trashed: string[]; failed: { path: string; error: string }[] }>>;
     deletePermanent: (paths: string[]) => Promise<ApiResult<{ deleted: string[]; failed: { path: string; error: string }[] }>>;
@@ -212,6 +232,7 @@ export interface DiskPilotDesktopApi {
     revealInExplorer: (targetPath: string) => Promise<ApiResult<boolean>>;
     pickFolder: (title?: string) => Promise<ApiResult<string | null>>;
     pickFile: (title?: string) => Promise<ApiResult<string | null>>;
+    pickFiles: (title?: string) => Promise<ApiResult<string[]>>;
     computeHash: (filePath: string, algo: 'MD5' | 'SHA-1' | 'SHA-256' | 'SHA-512') => Promise<ApiResult<string>>;
     testArchive: (archivePath: string) => Promise<ApiResult<{ ok: boolean; message: string; details: string[] }>>;
     startSearch: (rootPath: string, query: string, options?: { maxResults?: number; extFilter?: string }) => Promise<ApiResult<{ scanId: string }>>;
@@ -297,6 +318,10 @@ export interface DiskPilotDesktopApi {
     getSnapshot: () => Promise<ApiResult<Record<string, unknown>>>;
     getLayout: () => Promise<ApiResult<{ placed: unknown[]; global: unknown } | null>>;
     saveLayout: (layout: { placed: unknown[]; global: unknown }) => Promise<ApiResult<boolean>>;
+    openWindow: (cfg: WidgetWindowConfig) => Promise<ApiResult<WidgetWindowConfig>>;
+    closeWindow: (id: string) => Promise<ApiResult<boolean>>;
+    updateWindow: (id: string, changes: Partial<WidgetWindowConfig>) => Promise<ApiResult<boolean>>;
+    listOpenWindows: () => Promise<ApiResult<string[]>>;
   };
 
   settings: {

@@ -66,10 +66,22 @@ function saveWidgetGlobal(widgets: PlacedWidgetConfig[], settings: WidgetsGlobal
   }
 }
 
+const SETTING_ALIASES: Record<string, string> = {
+  startWithWindows: 'launchAtStartup',
+  minimizeToTray: 'keepInTray',
+  alwaysDryRun: 'previewArrangeFirst',
+  notifyBgData: 'notifyBackgroundData',
+};
+
 function persistSetting(key: string, value: unknown) {
   const api = getDesktopApi();
-  if (api) {
-    api.settings.set(key, value).catch(() => undefined);
+  if (!api) return;
+  api.settings.set(key, value).catch(() => undefined);
+  const alias = SETTING_ALIASES[key];
+  if (alias) {
+    api.settings.set(alias, value).catch(() => undefined);
+  } else if (key === 'unitBase') {
+    api.settings.set('storageUnit', value === 'binary' ? 'GiB' : 'GB').catch(() => undefined);
   }
 }
 
@@ -173,15 +185,21 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       if (d.accent === 'obsidian' || d.accent === 'graphite' || d.accent === 'slate' || d.accent === 'stone') next.accent = d.accent;
       if (d.fontSize === 'small' || d.fontSize === 'default' || d.fontSize === 'large') next.fontSize = d.fontSize;
       if (typeof d.startWithWindows === 'boolean') next.startWithWindows = d.startWithWindows;
+      else if (typeof d.launchAtStartup === 'boolean') next.startWithWindows = d.launchAtStartup;
       if (typeof d.minimizeToTray === 'boolean') next.minimizeToTray = d.minimizeToTray;
+      else if (typeof d.keepInTray === 'boolean') next.minimizeToTray = d.keepInTray;
       if (d.unitBase === 'decimal' || d.unitBase === 'binary') next.unitBase = d.unitBase;
+      else if (d.storageUnit === 'GiB' || d.storageUnit === 'binary') next.unitBase = 'binary';
+      else if (d.storageUnit === 'GB' || d.storageUnit === 'decimal') next.unitBase = 'decimal';
       if (d.deleteMode === 'recycle' || d.deleteMode === 'permanent_junk') next.deleteMode = d.deleteMode;
       if (d.confirmLevel === 'all' || d.confirmLevel === 'destructive' || d.confirmLevel === 'minimal') next.confirmLevel = d.confirmLevel;
       if (typeof d.alwaysDryRun === 'boolean') next.alwaysDryRun = d.alwaysDryRun;
+      else if (typeof d.previewArrangeFirst === 'boolean') next.alwaysDryRun = d.previewArrangeFirst;
       if (Array.isArray(d.exclusions)) next.exclusions = d.exclusions as string[];
       if (typeof d.notifyLowDisk === 'boolean') next.notifyLowDisk = d.notifyLowDisk;
       if (typeof d.notifyBatteryWear === 'boolean') next.notifyBatteryWear = d.notifyBatteryWear;
       if (typeof d.notifyBgData === 'boolean') next.notifyBgData = d.notifyBgData;
+      else if (typeof d.notifyBackgroundData === 'boolean') next.notifyBgData = d.notifyBackgroundData;
       if (typeof d.notifyUpdates === 'boolean') next.notifyUpdates = d.notifyUpdates;
       if (typeof d.showHidden === 'boolean') next.showHidden = d.showHidden;
       if (typeof d.showExtensions === 'boolean') next.showExtensions = d.showExtensions;

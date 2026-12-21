@@ -109,8 +109,8 @@ export function HomePage() {
             <StatTile
               label="DATA TODAY"
               value={bundle ? `${bundle.dailyBurnGB} GB` : '—'}
-              sublabel="Wi-Fi"
-              delta={bundle ? `${Math.round((bundle.usedGB / bundle.capGB) * 100)}% cap` : undefined}
+              sublabel={bundle?.planName || 'Network'}
+              delta={bundle && bundle.capGB > 0 ? `${Math.round((bundle.usedGB / bundle.capGB) * 100)}% cap` : undefined}
               deltaTone="neutral"
               deltaCaption="of monthly bundle"
             />

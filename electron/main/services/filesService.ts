@@ -173,6 +173,14 @@ export const filesService = {
     return res.canceled ? null : res.filePaths[0] ?? null;
   },
 
+  async pickFiles(title?: string): Promise<string[]> {
+    const res = await dialog.showOpenDialog({
+      title: title || 'Select files to transfer',
+      properties: ['openFile', 'multiSelections'],
+    });
+    return res.canceled ? [] : res.filePaths;
+  },
+
   async computeHash(filePath: string, algo: 'MD5' | 'SHA-1' | 'SHA-256' | 'SHA-512'): Promise<string> {
     const nodeAlgo = algo.toLowerCase().replace('-', '');
     return new Promise((resolve, reject) => {

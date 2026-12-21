@@ -1,5 +1,9 @@
 import si from 'systeminformation';
 
+const cpuHistory: number[] = [];
+const gpuHistory: number[] = [];
+const MAX_HISTORY = 60;
+
 export const thermalService = {
   async getSnapshot() {
     const [temp, graphics, procs] = await Promise.all([
@@ -13,6 +17,15 @@ export const thermalService = {
     const gpuTempC = typeof gpuCtrl?.temperatureGpu === 'number' && gpuCtrl.temperatureGpu > 0
       ? Math.round(gpuCtrl.temperatureGpu)
       : null;
+
+    if (cpuTempC !== null) {
+      cpuHistory.push(cpuTempC);
+      if (cpuHistory.length > MAX_HISTORY) cpuHistory.shift();
+    }
+    if (gpuTempC !== null) {
+      gpuHistory.push(gpuTempC);
+      if (gpuHistory.length > MAX_HISTORY) gpuHistory.shift();
+    }
 
     const topApps = (procs?.list ?? [])
       .sort((a, b) => b.cpu - a.cpu)
@@ -28,8 +41,12 @@ export const thermalService = {
       supported: cpuTempC !== null || gpuTempC !== null,
       timestamp: new Date().toISOString(),
       sensors: [
-        ...(cpuTempC !== null ? [{ id: 'cpu-pkg', name: 'CPU Package', tempC: cpuTempC, maxC: temp?.max ?? 100 }] : []),
-        ...(gpuTempC !== null ? [{ id: 'gpu-core', name: gpuCtrl?.model || 'GPU Core', tempC: gpuTempC, maxC: 95 }] : []),
+        ...(cpuTempC !== null
+          ? [{ id: 'cpu-pkg', key: 'cpu', label: 'CPU Package', name: 'CPU Package', currentC: cpuTempC, tempC: cpuTempC, maxC: temp?.max ?? 100, history60s: [...cpuHistory] }]
+          : []),
+        ...(gpuTempC !== null
+          ? [{ id: 'gpu-core', key: 'gpu', label: gpuCtrl?.model || 'GPU Core', name: gpuCtrl?.model || 'GPU Core', currentC: gpuTempC, tempC: gpuTempC, maxC: 95, history60s: [...gpuHistory] }]
+          : []),
       ],
       fans: [],
       topApps,

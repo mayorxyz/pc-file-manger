@@ -15,7 +15,7 @@ function formatUptime(sec: number): string {
 
 export const systemService = {
   async getOverview() {
-    const [osInfo, system, cpu, mem, graphics, battery, time, temp, diskLayout, fsSizes] =
+    const [osInfo, system, cpu, mem, graphics, battery, time, temp, diskLayout, fsSizes, bios, memLayout] =
       await Promise.all([
         si.osInfo().catch(() => null),
         si.system().catch(() => null),
@@ -27,34 +27,78 @@ export const systemService = {
         si.cpuTemperature().catch(() => null),
         si.diskLayout().catch(() => []),
         si.fsSize().catch(() => []),
+        si.bios().catch(() => null),
+        si.memLayout().catch(() => []),
       ]);
 
     const memTotalGB = mem ? Math.round(mem.total / 1024 ** 3) : Math.round(os.totalmem() / 1024 ** 3);
     const primaryGpu = graphics?.controllers?.[0];
     const primaryDisplay = graphics?.displays?.[0];
+    const primaryDisk = diskLayout[0];
+    const populatedSlots = memLayout.filter((s) => (s.size ?? 0) > 0).length;
     const batteryHealth =
       battery?.hasBattery && battery.maxCapacity && battery.designedCapacity
         ? Math.min(100, Math.round((battery.maxCapacity / battery.designedCapacity) * 100))
         : null;
 
+    const fullModel = [system?.manufacturer, system?.model].filter(Boolean).join(' ') || os.type();
+    const cpuFull = cpu ? `${cpu.manufacturer} ${cpu.brand}`.trim() : os.cpus()[0]?.model || 'Unknown CPU';
+    const gpuFull = primaryGpu?.model || 'Integrated graphics';
+    const biosVer = bios?.version || 'Unavailable';
+    const totalStorageGB = fsSizes.reduce((s, f) => s + (f.size || 0), 0) / 1024 ** 3;
+    const storageLabel = primaryDisk
+      ? `${Math.round((primaryDisk.size || 0) / 1024 ** 3)} GB ${primaryDisk.name || primaryDisk.type || 'Disk'}`
+      : totalStorageGB > 0
+        ? `${Math.round(totalStorageGB)} GB`
+        : 'Unavailable';
+
+    const cacheLabel = cpu?.cache
+      ? `L1 ${Math.round((cpu.cache.l1d || 0) / 1024)} KB · L2 ${Math.round((cpu.cache.l2 || 0) / 1024)} KB · L3 ${Math.round((cpu.cache.l3 || 0) / 1024 ** 2)} MB`
+      : 'Unavailable';
+
     const overview = {
       deviceName: osInfo?.hostname || os.hostname(),
-      model: [system?.manufacturer, system?.model].filter(Boolean).join(' ') || os.type(),
+      model: fullModel,
+      shortModel: system?.model || os.type(),
       os: [osInfo?.distro, osInfo?.release].filter(Boolean).join(' ') || os.version(),
-      osShort: osInfo?.platform || process.platform,
+      osShort: osInfo?.distro
+        ? osInfo.distro.replace(/^Microsoft\s+/i, '').trim()
+        : osInfo?.platform || process.platform,
       build: osInfo?.build || os.release(),
       uptime: formatUptime(time?.uptime ?? os.uptime()),
-      cpu: cpu ? `${cpu.manufacturer} ${cpu.brand}`.trim() : os.cpus()[0]?.model || 'Unknown CPU',
+      cpu: cpuFull,
+      cpuShort: cpu?.brand || cpuFull,
       cpuCoresLabel: cpu ? `${cpu.physicalCores} cores / ${cpu.cores} threads` : `${os.cpus().length} threads`,
+      cpuBaseBoost: cpu
+        ? `${cpu.speed || 0} GHz${cpu.speedMax ? ` / ${cpu.speedMax} GHz` : ''}`
+        : 'Unavailable',
+      cpuCache: cacheLabel,
+      cpuSocket: cpu?.socket || 'Unavailable',
+      cpuTdp: '—',
+      cpuVirt: cpu?.virtualization ? 'Enabled' : 'Unknown',
       memory: `${memTotalGB} GB`,
+      memoryShort: memLayout[0]?.type ? `${memTotalGB} GB ${memLayout[0].type}` : `${memTotalGB} GB`,
       memoryInstalledGB: memTotalGB,
       memoryMaxGB: memTotalGB,
-      memoryShort: `${memTotalGB} GB`,
-      gpu: primaryGpu?.model || 'Integrated graphics',
+      memorySlotsSummary: memLayout.length > 0 ? `${populatedSlots} of ${memLayout.length} slots used` : 'Unavailable',
+      gpu: gpuFull,
+      gpuShort: gpuFull,
       gpuDriver: primaryGpu?.driverVersion || 'Unavailable',
+      gpuDriverDateLabel: primaryGpu?.driverDate || 'Unavailable',
+      gpuDriverYear: primaryGpu?.driverDate ? primaryGpu.driverDate.slice(0, 4) : '—',
       primaryPanel: primaryDisplay
         ? `${primaryDisplay.resolutionX ?? 0}×${primaryDisplay.resolutionY ?? 0}`
         : 'Unavailable',
+      storage: storageLabel,
+      biosVersion: biosVer,
+      biosShort: biosVer,
+      biosVendor: bios?.vendor || 'Unavailable',
+      biosReleaseDate: bios?.releaseDate || 'Unavailable',
+      smbiosVersion: bios?.revision || 'Unavailable',
+      bootMode: osInfo?.uefi === true ? 'UEFI' : osInfo?.uefi === false ? 'Legacy BIOS' : 'Unknown',
+      secureBoot: 'Check Windows 11 tab',
+      tpmVersion: 'Check Windows 11 tab',
+      vtX: cpu?.virtualization ? 'Enabled' : 'Unknown',
       batteryHealth: batteryHealth ?? 0,
       batteryCycles: battery?.cycleCount ?? 0,
       ssdWear: 0,
@@ -109,6 +153,7 @@ export const systemService = {
   async getMemorySlots() {
     const layout = await si.memLayout().catch(() => []);
     return layout.map((slot, i) => ({
+      id: `slot-${i + 1}`,
       slot: slot.bank || `Slot ${i + 1}`,
       sizeGB: slot.size ? Math.round(slot.size / 1024 ** 3) : 0,
       type: slot.type || 'Unknown',
@@ -126,26 +171,55 @@ export const systemService = {
       return {
         hasBattery: false,
         percent: 0,
+        currentPercent: 0,
         isCharging: false,
+        chargingStatus: 'AC power (no battery)',
         designCapacityMWh: 0,
         fullChargeMWh: 0,
         cycleCount: 0,
+        cyclesUsed: 0,
+        cyclesMax: 0,
         healthPct: 0,
+        healthPercent: 0,
         chemistry: 'AC Power / No battery',
+        chargeThreshold: 'N/A',
+        currentVoltage: '—',
+        projectedReplacement: 'N/A',
+        wearData: [],
+        drainRows: [],
+        dailyCycle: [],
         history: [],
       };
     }
     const design = b.designedCapacity || 0;
     const full = b.maxCapacity || 0;
+    const health = design > 0 ? Math.min(100, Math.round((full / design) * 100)) : 0;
+    const pct = Math.round(b.percent || 0);
+    const chargingStatus = b.isCharging
+      ? 'Charging'
+      : b.acConnected
+        ? 'Plugged in'
+        : 'On battery';
     return {
       hasBattery: true,
-      percent: Math.round(b.percent),
+      percent: pct,
+      currentPercent: pct,
       isCharging: Boolean(b.isCharging),
+      chargingStatus,
       designCapacityMWh: design,
       fullChargeMWh: full,
       cycleCount: b.cycleCount || 0,
-      healthPct: design > 0 ? Math.min(100, Math.round((full / design) * 100)) : 0,
+      cyclesUsed: b.cycleCount || 0,
+      cyclesMax: 1000,
+      healthPct: health,
+      healthPercent: health,
       chemistry: b.type || 'Li-ion',
+      chargeThreshold: '100%',
+      currentVoltage: typeof b.voltage === 'number' && b.voltage > 0 ? `${b.voltage.toFixed(2)} V` : '—',
+      projectedReplacement: health >= 80 ? 'Healthy' : health >= 60 ? 'Monitor wear' : 'Consider replacing',
+      wearData: [],
+      drainRows: [],
+      dailyCycle: [],
       history: [],
     };
   },

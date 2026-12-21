@@ -7,8 +7,12 @@ const BUILD_DIR = path.resolve('build');
 const ICONS_DIR = path.join(BUILD_DIR, 'icons');
 const PUBLIC_DIR = path.resolve('public');
 
-const MAIN_SVG = path.join(BUILD_DIR, 'icon.svg');
-const SMALL_SVG = path.join(BUILD_DIR, 'icon-small.svg');
+const MAIN_SVG = fs.existsSync(path.join(BUILD_DIR, 'icon.svg'))
+  ? path.join(BUILD_DIR, 'icon.svg')
+  : path.join(PUBLIC_DIR, 'icon.svg');
+const SMALL_SVG = fs.existsSync(path.join(BUILD_DIR, 'icon-small.svg'))
+  ? path.join(BUILD_DIR, 'icon-small.svg')
+  : path.join(PUBLIC_DIR, 'icon-small.svg');
 
 const ALL_SIZES = [16, 24, 32, 48, 64, 128, 256, 512, 1024];
 const ICO_SIZES = [16, 24, 32, 48, 64, 128, 256];
@@ -24,9 +28,13 @@ if (!fs.existsSync(SMALL_SVG)) {
 fs.mkdirSync(ICONS_DIR, { recursive: true });
 fs.mkdirSync(PUBLIC_DIR, { recursive: true });
 
-// Keep public/ SVG copies synced with build/ source of truth for Vite favicon & in-app logo
-fs.copyFileSync(MAIN_SVG, path.join(PUBLIC_DIR, 'icon.svg'));
-fs.copyFileSync(SMALL_SVG, path.join(PUBLIC_DIR, 'icon-small.svg'));
+// Keep public/ and build/ SVG copies synced
+const publicMain = path.join(PUBLIC_DIR, 'icon.svg');
+const publicSmall = path.join(PUBLIC_DIR, 'icon-small.svg');
+if (MAIN_SVG !== publicMain) fs.copyFileSync(MAIN_SVG, publicMain);
+else fs.copyFileSync(MAIN_SVG, path.join(BUILD_DIR, 'icon.svg'));
+if (SMALL_SVG !== publicSmall) fs.copyFileSync(SMALL_SVG, publicSmall);
+else fs.copyFileSync(SMALL_SVG, path.join(BUILD_DIR, 'icon-small.svg'));
 
 const mainSvgBuf = fs.readFileSync(MAIN_SVG);
 const smallSvgBuf = fs.readFileSync(SMALL_SVG);

@@ -178,10 +178,18 @@ export function WidgetRenderer({
         }
         case 'temperature-fans': {
           const thermal = await thermalApi.getSnapshot();
-          if (active) {
+          if (active && thermal) {
             setData({ thermal });
-            const cpuSpec = thermal.sensors.find((s) => s.key === 'cpu');
-            if (cpuSpec?.history60s) setTempSamples(cpuSpec.history60s.slice(-20));
+            const sensors = Array.isArray(thermal.sensors) ? thermal.sensors : [];
+            const cpuSpec = sensors.find(
+              (s) => s.key === 'cpu' || (s as unknown as { id?: string }).id === 'cpu-pkg',
+            ) ?? sensors[0];
+            if (cpuSpec?.history60s && cpuSpec.history60s.length > 0) {
+              setTempSamples(cpuSpec.history60s.slice(-20));
+            } else if (typeof (cpuSpec as unknown as { tempC?: number })?.tempC === 'number') {
+              const t = (cpuSpec as unknown as { tempC: number }).tempC;
+              setTempSamples((prev) => [...prev.slice(-19), t]);
+            }
           }
           break;
         }
