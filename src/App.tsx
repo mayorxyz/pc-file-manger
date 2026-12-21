@@ -6,6 +6,7 @@ import {
   StorageLandingPage,
   DrivesOverviewPage,
   DriveDetailPage,
+  StorageBreakdownPage,
   AnalyzerPage,
   CleanupLandingPage,
   JunkPage,
@@ -64,6 +65,7 @@ import {
   FirmwarePage,
   CpuInfoPage,
   MemoryInfoPage,
+  MemorySlotDetailPage,
   StorageHealthPage,
   BatteryHealthPage,
   DisplayInfoPage,
@@ -111,6 +113,7 @@ export default function App() {
           <Route path="/storage" element={<StorageLandingPage />} />
           <Route path="/storage/drives" element={<DrivesOverviewPage />} />
           <Route path="/storage/drives/:driveId" element={<DriveDetailPage />} />
+          <Route path="/storage/breakdown" element={<StorageBreakdownPage />} />
           <Route path="/storage/analyzer" element={<AnalyzerPage />} />
           <Route path="/storage/cleanup" element={<CleanupLandingPage />} />
           <Route path="/storage/cleanup/junk" element={<JunkPage />} />
@@ -178,6 +181,7 @@ export default function App() {
           <Route path="/system/firmware" element={<FirmwarePage />} />
           <Route path="/system/cpu" element={<CpuInfoPage />} />
           <Route path="/system/memory" element={<MemoryInfoPage />} />
+          <Route path="/system/memory/:slotId" element={<MemorySlotDetailPage />} />
           <Route path="/system/storage" element={<StorageHealthPage />} />
           <Route path="/system/battery" element={<BatteryHealthPage />} />
           <Route path="/system/display" element={<DisplayInfoPage />} />

@@ -181,7 +181,7 @@ export function CompressModal({
               <FileArchive size={14} /> {items.length} item{items.length > 1 ? 's' : ''} ({formatBytes(totalRaw)})
             </span>
             <span className="font-mono font-medium tabular-nums">
-              Estimated: ~{formatBytes(est)} ({ratio}%)
+              Estimated: {formatBytes(est)} ({ratio}%)
             </span>
           </div>
 

@@ -1,16 +1,31 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ScanSearch, Trash2, Copy, Power, ArrowUpRight } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ScanSearch, Trash2, Copy, Power, ArrowUpRight, ChevronRight } from 'lucide-react';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { PageStateBoundary } from '../../components/layout/DevStatePanel';
 import { Button, Card, Pill } from '../../components/ui';
-import { GaugeArc, SegmentBars, Sparkline, StatTile } from '../../components/data';
+import { GaugeArc, SegmentBars, StatTile } from '../../components/data';
 import { storageApi } from '../../api/storage';
 import { automationApi } from '../../api/automation';
 import { useTickerStore } from '../../store/ticker';
 import { toast } from '../../store/toasts';
 import { formatBytes } from '../../lib/format';
 import type { AlertItem, FolderSummary, StorageDayPoint } from '../../types';
+
+const STORAGE_CATEGORY_COLORS = {
+  apps: 'var(--storage-apps)',
+  media: 'var(--storage-media)',
+  system: 'var(--storage-system)',
+  other: 'var(--storage-other)',
+};
+
+function getFolderCategoryColor(folder: FolderSummary) {
+  const folderPath = `${folder.name} ${folder.path}`.toLowerCase();
+  if (/videos?|pictures?|music|media/.test(folderPath)) return STORAGE_CATEGORY_COLORS.media;
+  if (/appdata|program files|programdata/.test(folderPath)) return STORAGE_CATEGORY_COLORS.apps;
+  if (/windows|winsxs|system32/.test(folderPath)) return STORAGE_CATEGORY_COLORS.system;
+  return STORAGE_CATEGORY_COLORS.other;
+}
 
 export function HomePage() {
   const navigate = useNavigate();
@@ -36,10 +51,10 @@ export function HomePage() {
     label: d.label,
     total: d.totalGB,
     segments: [
-      { key: 'apps', label: 'Apps', value: d.appsGB, color: 'var(--series-1)' },
-      { key: 'media', label: 'Media', value: d.mediaGB, color: 'var(--series-2)' },
-      { key: 'system', label: 'System', value: d.systemGB, color: 'var(--series-3)' },
-      { key: 'other', label: 'Other', value: d.otherGB, color: 'var(--series-4)' },
+      { key: 'apps', label: 'Apps', value: d.appsGB, color: STORAGE_CATEGORY_COLORS.apps },
+      { key: 'media', label: 'Media', value: d.mediaGB, color: STORAGE_CATEGORY_COLORS.media },
+      { key: 'system', label: 'System', value: d.systemGB, color: STORAGE_CATEGORY_COLORS.system },
+      { key: 'other', label: 'Other', value: d.otherGB, color: STORAGE_CATEGORY_COLORS.other },
     ],
   }));
 
@@ -91,30 +106,41 @@ export function HomePage() {
 
           {/* Row 2: Segmented storage chart + Live gauge */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-            <Card className="lg:col-span-8 flex flex-col justify-between">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-                <div>
-                  <div className="font-mono-label">STORAGE · LAST 30 DAYS</div>
-                  <div className="text-[15px] font-semibold text-[var(--text-primary)] mt-1 tabular-nums">
-                    196.0 GB used on C:
+            <Link
+              to="/storage/breakdown"
+              className="group lg:col-span-8 block rounded-[var(--radius-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)]"
+            >
+              <Card interactive className="h-full flex flex-col justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                  <div>
+                    <div className="font-mono-label flex items-center gap-1">
+                      STORAGE · LAST 30 DAYS
+                      <ChevronRight size={12} className="transition-transform group-hover:translate-x-0.5" />
+                    </div>
+                    <div className="text-[15px] font-semibold text-[var(--text-primary)] mt-1 tabular-nums">
+                      196.0 GB used on C:
+                      <span className="ml-2 text-xs font-normal text-[var(--text-secondary)] group-hover:text-[var(--text-primary)] transition-colors">
+                        View breakdown →
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-4 text-xs text-[var(--text-secondary)]">
+                    {[
+                      { label: 'Apps', color: STORAGE_CATEGORY_COLORS.apps },
+                      { label: 'Media', color: STORAGE_CATEGORY_COLORS.media },
+                      { label: 'System', color: STORAGE_CATEGORY_COLORS.system },
+                      { label: 'Other', color: STORAGE_CATEGORY_COLORS.other },
+                    ].map((item) => (
+                      <span key={item.label} className="inline-flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-[2px]" style={{ backgroundColor: item.color }} />
+                        {item.label}
+                      </span>
+                    ))}
                   </div>
                 </div>
-                <div className="flex items-center gap-4 text-xs text-[var(--text-secondary)]">
-                  {[
-                    { label: 'Apps', color: 'var(--series-1)' },
-                    { label: 'Media', color: 'var(--series-2)' },
-                    { label: 'System', color: 'var(--series-3)' },
-                    { label: 'Other', color: 'var(--series-4)' },
-                  ].map((item) => (
-                    <span key={item.label} className="inline-flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-[2px]" style={{ backgroundColor: item.color }} />
-                      {item.label}
-                    </span>
-                  ))}
-                </div>
-              </div>
-              {segmentData.length > 0 && <SegmentBars data={segmentData} height={184} blockRows={16} />}
-            </Card>
+                {segmentData.length > 0 && <SegmentBars data={segmentData} height={184} blockRows={16} />}
+              </Card>
+            </Link>
 
             <Card className="lg:col-span-4 flex flex-col justify-between">
               <div className="flex items-center justify-between">
@@ -171,12 +197,29 @@ export function HomePage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {folders.map((f) => (
-                      <tr
-                        key={f.id}
-                        style={{ height: 'var(--row-height)' }}
-                        className="border-b border-[var(--border-hairline)] last:border-b-0 hover:bg-[var(--bg-surface-hover)] transition-colors"
-                      >
+                    {folders.map((f) => {
+                      const color = getFolderCategoryColor(f);
+                      const growth = f.growth30d.length > 0 ? f.growth30d : [0];
+                      const minGrowth = Math.min(...growth);
+                      const growthRange = Math.max(...growth) - minGrowth;
+                      const growthBars = growth.map((value, index) => {
+                        const relativeGrowth = growthRange > 0
+                          ? 1 + ((value - minGrowth) / growthRange) * 4
+                          : 3;
+
+                        return {
+                          label: `Day ${index + 1}`,
+                          total: relativeGrowth,
+                          segments: [{ key: 'growth', label: 'Growth', value, color }],
+                        };
+                      });
+
+                      return (
+                        <tr
+                          key={f.id}
+                          style={{ height: 'var(--row-height)' }}
+                          className="border-b border-[var(--border-hairline)] last:border-b-0 hover:bg-[var(--bg-surface-hover)] transition-colors"
+                        >
                         <td className="px-5 min-w-0">
                           <div className="font-medium text-[var(--text-primary)] truncate">{f.name}</div>
                           <div className="font-mono text-[11px] text-[var(--text-tertiary)] truncate">{f.path}</div>
@@ -186,7 +229,16 @@ export function HomePage() {
                         </td>
                         <td className="px-3 text-right hidden sm:table-cell">
                           <div className="flex justify-end">
-                            <Sparkline data={f.growth30d} width={76} height={22} />
+                            <SegmentBars
+                              data={growthBars}
+                              maxVal={5.5}
+                              height={22}
+                              blockRows={5}
+                              dotCols={1}
+                              animate={false}
+                              compact
+                              className="w-[76px]"
+                            />
                           </div>
                         </td>
                         <td className="px-5 text-right">
@@ -194,8 +246,9 @@ export function HomePage() {
                             Review
                           </Button>
                         </td>
-                      </tr>
-                    ))}
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

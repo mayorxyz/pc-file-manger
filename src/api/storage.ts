@@ -8,6 +8,7 @@ import {
   mockLargestFolders,
   mockRecycleItems,
   mockStorage30Days,
+  mockStorageBreakdown,
 } from '../mock/storage';
 import { mockDelay } from './_delay';
 
@@ -24,4 +25,5 @@ export const storageApi = {
   getDuplicateGroup: (groupId: string) => mockDelay(mockDuplicateGroups.find((d) => d.id === groupId) ?? mockDuplicateGroups[0]),
   getDevCaches: () => mockDelay(mockDevCaches),
   getRecycleItems: () => mockDelay(mockRecycleItems),
+  getStorageBreakdown: () => mockDelay(mockStorageBreakdown),
 };

@@ -46,6 +46,12 @@
   --series-warn: #C27B1A;
   --series-crit: #C24545;
 
+/* :root (light theme): near-black to light grey */
+--storage-apps:   #141414; /* near black */
+--storage-media:  #5A5A56; /* dark grey */
+--storage-system: #9A9A94; /* mid grey */
+--storage-other:  #C9C9C2; /* light grey */
+
   /* Typography */
   --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -71,7 +77,8 @@
   --font-scale: 1;
 }
 
-.dark {
+.dark,
+[data-theme='dark'] {
   --bg-canvas: #0E0E0F;
   --bg-surface: #161617;
   --bg-surface-subtle: #1B1B1D;
@@ -116,6 +123,12 @@
   --series-good: #4CC38A;
   --series-warn: #E5A03E;
   --series-crit: #E56464;
+
+/* .dark, [data-theme='dark']: near-white to dark grey */
+--storage-apps:   #F2F2EF; /* near white */
+--storage-media:  #B4B4AF; /* light grey */
+--storage-system: #787873; /* mid grey */
+--storage-other:  #4A4A4F; /* dark grey */
 
   --shadow-popover: 0 12px 32px -4px rgba(0, 0, 0, 0.55), 0 0 0 1px #2E2E33;
   --shadow-modal: 0 24px 56px -12px rgba(0, 0, 0, 0.72), 0 0 0 1px #2E2E33;

@@ -445,6 +445,7 @@ export function NetworkLandingPage() {
   return (
     <SectionLanding
       groupId="network"
+      cardLayout="list"
       subtitle="Track per-app bandwidth, curb idle background transfers, and guard data caps."
       hero={
         <div className="space-y-4">

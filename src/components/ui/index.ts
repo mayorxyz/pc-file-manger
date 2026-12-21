@@ -15,4 +15,5 @@ export { Tooltip } from './Tooltip';
 export { Skeleton, PageSkeleton } from './Skeleton';
 export { EmptyState } from './EmptyState';
 export { ProgressBar } from './ProgressBar';
+export { GlassRange } from './GlassRange';
 export { KbdChip } from './KbdChip';

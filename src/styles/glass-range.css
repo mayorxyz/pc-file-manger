@@ -1,0 +1,92 @@
+/* Append to your global CSS file */
+
+.glass-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 18px;
+  background: transparent;
+  cursor: grab;
+  --pct: 0%;
+}
+.glass-range:active {
+  cursor: grabbing;
+}
+.glass-range:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 3px;
+  border-radius: 9999px;
+}
+
+/* Smooth glass track with a subtle filled portion. */
+.glass-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 9999px;
+  border: 1px solid var(--border-hairline);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--text-primary) 42%, var(--bg-surface-active)) 0 var(--pct),
+    var(--bg-surface-active) var(--pct) 100%
+  );
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+.glass-range::-moz-range-track {
+  height: 6px;
+  border-radius: 9999px;
+  border: 1px solid var(--border-hairline);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--text-primary) 42%, var(--bg-surface-active)) 0 var(--pct),
+    var(--bg-surface-active) var(--pct) 100%
+  );
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+.glass-range::-moz-range-progress {
+  height: 6px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--text-primary) 42%, var(--bg-surface-active));
+}
+
+/* Thumb: raised glass bead */
+.glass-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background:
+    radial-gradient(circle, var(--accent-primary) 0 2px, transparent 2.5px),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--text-primary) 42%, var(--bg-surface)) 0%,
+      color-mix(in srgb, var(--text-primary) 16%, var(--bg-surface)) 100%
+    );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+    0 0 0 2px var(--bg-surface),
+    0 3px 8px rgba(0, 0, 0, 0.5);
+  transition: transform 150ms ease-out;
+}
+.glass-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background:
+    radial-gradient(circle, var(--accent-primary) 0 2px, transparent 2.5px),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--text-primary) 42%, var(--bg-surface)) 0%,
+      color-mix(in srgb, var(--text-primary) 16%, var(--bg-surface)) 100%
+    );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
+    0 0 0 2px var(--bg-surface),
+    0 3px 8px rgba(0, 0, 0, 0.5);
+}
+.glass-range:hover::-webkit-slider-thumb,
+.glass-range:active::-webkit-slider-thumb {
+  transform: scale(1.1);
+}

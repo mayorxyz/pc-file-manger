@@ -1,18 +1,34 @@
 import { useEffect, useState } from 'react';
+import { ArrowRight, CalendarClock, Check, FileSpreadsheet, FileText, Globe } from 'lucide-react';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { SectionLanding } from '../_shared/SectionLanding';
 import { Button, Card, Input, Modal, Pill, SegmentedControl, Select, Toggle } from '../../components/ui';
 import { DataTable } from '../../components/data';
+import { SegmentedProgress } from '../../components/explorer/SegmentedProgress';
 import { automationApi } from '../../api/automation';
 import { useVfsStore } from '../../mock/files/vfs';
 import { formatBytes } from '../../lib/format';
 import { toast } from '../../store/toasts';
 import type { ActionLogEntry, AutomationRule, PowerProfile } from '../../types';
 
+const autoMetric =
+  'text-[clamp(20px,2.2vw,24px)] leading-none font-medium tracking-[-0.03em] tabular-nums';
+
+function AutoStat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <div className="rounded-[var(--radius-control)] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] px-4 py-3 min-w-0">
+      <div className="text-[12px] text-[var(--text-tertiary)] mb-2">{label}</div>
+      <div className={`${autoMetric} truncate`}>{value}</div>
+      {hint && <div className="text-[12px] text-[var(--text-secondary)] mt-1.5 truncate">{hint}</div>}
+    </div>
+  );
+}
+
 export function AutomationLandingPage() {
   return (
     <SectionLanding
       groupId="automation"
+      cardLayout="list"
       subtitle="Automate routine cleanups, profile switches, and proactive alerts."
       stats={[
         { label: 'ACTIVE RULES', value: '2', sublabel: 'of 3' },
@@ -21,6 +37,33 @@ export function AutomationLandingPage() {
         { label: 'ALERT GUARDS', value: '5', sublabel: 'enabled' },
       ]}
     />
+  );
+}
+
+export function ReportsLandingPage() {
+  return (
+    <SectionLanding
+      groupId="reports"
+      cardLayout="list"
+      subtitle="Audit every operation performed by DiskPilot and export formatted summaries."
+      stats={[
+        { label: 'LOGGED ACTIONS', value: '5', sublabel: 'last 7 days' },
+        { label: 'SPACE RECLAIMED', value: '3.5 GB', sublabel: 'this week' },
+        { label: 'UNDOABLE', value: '2', sublabel: 'batches' },
+        { label: 'FORMATS', value: '3', sublabel: 'PDF · CSV · HTML' },
+      ]}
+    />
+  );
+}
+
+/* ───────────────────────── Rules ───────────────────────── */
+
+function FlowStep({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+  return (
+    <div className="min-w-0 flex-1 rounded-[var(--radius-control)] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] px-3.5 py-2.5">
+      <div className="text-[11px] text-[var(--text-tertiary)] mb-1">{label}</div>
+      <div className={`text-[13px] truncate ${mono ? 'font-mono' : 'font-medium'}`}>{value}</div>
+    </div>
   );
 }
 
@@ -60,81 +103,129 @@ export function AutomationRulesPage() {
     toast.success('Rule added from template', tpl.name);
   };
 
+  const active = rules.filter((r) => r.enabled).length;
+
   return (
     <div className="space-y-6">
-      <PageHeader kicker="AUTOMATION" title="Rules" subtitle="Trigger-condition-action workflows." />
+      <PageHeader kicker="AUTOMATION" title="Rules" subtitle="Tell the app what to do automatically: when something happens, then take an action." />
+
+      <div className="grid grid-cols-3 gap-3">
+        <AutoStat label="Active" value={String(active)} hint="running" />
+        <AutoStat label="Paused" value={String(rules.length - active)} hint="turned off" />
+        <AutoStat label="Total rules" value={String(rules.length)} />
+      </div>
+
       <div className="space-y-3">
         {rules.map((r) => (
-          <Card key={r.id} className="flex flex-wrap items-center justify-between gap-4">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <span className="font-semibold text-sm">{r.name}</span>
+          <Card key={r.id} className={`space-y-4 transition-colors duration-200 hover:border-[var(--border-strong)] ${r.enabled ? '' : 'opacity-70'}`}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0 flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-[15px]">{r.name}</span>
                 <Pill tone={r.enabled ? 'healthy' : 'idle'}>{r.enabled ? 'Active' : 'Paused'}</Pill>
               </div>
-              <div className="text-xs text-[var(--text-secondary)]">
-                If <span className="font-mono">{r.trigger}</span> and <span className="font-mono">{r.condition}</span> → {r.action}
-              </div>
+              <Toggle
+                checked={r.enabled}
+                onChange={(v) => setRules((p) => p.map((x) => (x.id === r.id ? { ...x, enabled: v } : x)))}
+              />
             </div>
-            <Toggle
-              checked={r.enabled}
-              onChange={(v) => setRules((p) => p.map((x) => (x.id === r.id ? { ...x, enabled: v } : x)))}
-            />
+
+            <div className="flex flex-col md:flex-row md:items-center gap-2">
+              <FlowStep label="When" value={r.trigger} mono />
+              <ArrowRight size={14} className="hidden md:block shrink-0 text-[var(--text-tertiary)]" />
+              <FlowStep label="And" value={r.condition} mono />
+              <ArrowRight size={14} className="hidden md:block shrink-0 text-[var(--text-tertiary)]" />
+              <FlowStep label="Then" value={r.action} />
+            </div>
+
+            <div className="text-[12px] text-[var(--text-tertiary)]">Last ran: {r.lastTriggered}</div>
           </Card>
         ))}
       </div>
 
-      <Card className="space-y-3">
-        <div className="font-mono-label">TEMPLATE GALLERY</div>
+      <div className="space-y-3">
+        <div>
+          <div className="text-[14px] font-semibold">Start from a template</div>
+          <div className="text-xs text-[var(--text-secondary)]">Ready-made rules you can add in one click.</div>
+        </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           {templates.map((tpl) => {
             const exists = rules.some((r) => r.name === tpl.name);
             return (
-              <div
-                key={tpl.name}
-                className="p-3.5 rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--bg-surface-subtle)] flex flex-col justify-between gap-3"
-              >
-                <div className="space-y-1">
-                  <div className="text-sm font-medium">{tpl.name}</div>
+              <Card key={tpl.name} className="flex flex-col justify-between gap-4 transition-colors duration-200 hover:border-[var(--border-strong)]">
+                <div className="space-y-2">
+                  <div className="text-[14px] font-medium">{tpl.name}</div>
+                  <div className="text-[13px] text-[var(--text-secondary)]">Then: {tpl.action}</div>
                   <div className="text-[11px] font-mono text-[var(--text-tertiary)]">{tpl.trigger}</div>
-                  <div className="text-xs text-[var(--text-secondary)]">{tpl.action}</div>
                 </div>
-                <Button size="sm" variant="secondary" disabled={exists} onClick={() => addTemplate(tpl)}>
+                <Button size="sm" variant={exists ? 'secondary' : 'primary'} disabled={exists} onClick={() => addTemplate(tpl)}>
                   {exists ? 'Added' : 'Use template'}
                 </Button>
-              </div>
+              </Card>
             );
           })}
         </div>
-      </Card>
+      </div>
     </div>
   );
 }
 
+/* ───────────────────────── Maintenance ───────────────────────── */
+
 export function MaintenancePage() {
+  const steps = [
+    'Clear Windows temporary files & browser caches',
+    'Scan Downloads for duplicate archives',
+    'Re-check blocked auto-updater scheduled tasks',
+    'Capture SMART health & battery wear snapshot',
+  ];
+
   return (
     <div className="space-y-6">
       <PageHeader
         kicker="AUTOMATION"
         title="Weekly maintenance"
-        subtitle="Runs every Sunday at 20:00 when idle on AC power."
+        subtitle="A routine clean-up that runs on its own."
         actions={<Button variant="primary" onClick={() => toast.success('Maintenance routine finished', 'Freed 2.4 GB (simulated).')}>Run now</Button>}
       />
-      <Card className="divide-y divide-[var(--border-hairline)]">
-        {[
-          'Clear Windows temporary files & browser caches',
-          'Scan Downloads for duplicate archives',
-          'Re-check blocked auto-updater scheduled tasks',
-          'Capture SMART health & battery wear snapshot',
-        ].map((step) => (
-          <div key={step} className="py-3 flex items-center justify-between text-sm">
-            <span>{step}</span>
-            <Pill tone="healthy">Enabled</Pill>
-          </div>
-        ))}
+
+      <Card className="flex flex-wrap items-center gap-4">
+        <span
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full"
+          style={{
+            background: 'color-mix(in srgb, var(--accent-primary) 16%, transparent)',
+            color: 'var(--accent-primary)',
+          }}
+        >
+          <CalendarClock size={22} />
+        </span>
+        <div className="min-w-0">
+          <div className="text-[12px] text-[var(--text-tertiary)] mb-1">Next run</div>
+          <div className={autoMetric}>Sunday, 20:00</div>
+          <div className="text-[13px] text-[var(--text-secondary)] mt-1.5">Starts when the PC is idle and plugged in.</div>
+        </div>
       </Card>
+
+      <div className="space-y-3">
+        <div className="text-[14px] font-semibold">What it does ({steps.length} steps)</div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {steps.map((step, i) => (
+            <Card key={step} className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-[var(--bg-surface-active)] text-[12px] tabular-nums text-[var(--text-secondary)]">
+                  {i + 1}
+                </span>
+                <span className="text-[13px]">{step}</span>
+              </div>
+              <Pill tone="healthy">On</Pill>
+            </Card>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
+
+/* ───────────────────────── Profiles ───────────────────────── */
 
 export function ProfilesPage() {
   const [profiles, setProfiles] = useState<PowerProfile[]>([]);
@@ -177,23 +268,33 @@ export function ProfilesPage() {
       <PageHeader
         kicker="AUTOMATION"
         title="Profiles"
-        subtitle="One-click presets that tune power, sync, and network guards."
+        subtitle="Switch your whole setup with one click, such as Work, Battery saver, or Gaming."
         actions={<Button variant="primary" onClick={() => setCreateOpen(true)}>Create profile</Button>}
       />
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {profiles.map((p) => (
-          <Card key={p.id} className={`flex flex-col justify-between gap-4 ${p.active ? 'border-[var(--border-strong)]' : ''}`}>
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-[16px] font-semibold">{p.name}</span>
-                {p.active && <Pill tone="running">Active</Pill>}
+          <Card
+            key={p.id}
+            className="flex flex-col justify-between gap-5 transition-colors duration-200 hover:border-[var(--border-strong)]"
+            style={p.active ? { borderColor: 'color-mix(in srgb, var(--accent-primary) 60%, transparent)' } : undefined}
+          >
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[17px] font-semibold tracking-[-0.02em]">{p.name}</span>
+                {p.active && <Pill tone="running">In use</Pill>}
               </div>
-              <p className="text-xs text-[var(--text-secondary)]">{p.description}</p>
-              <ul className="space-y-1.5 pt-2 border-t border-[var(--border-hairline)] text-xs text-[var(--text-secondary)]">
-                {p.changes.map((ch) => (
-                  <li key={ch}>· {ch}</li>
-                ))}
-              </ul>
+              <p className="text-[13px] text-[var(--text-secondary)]">{p.description}</p>
+              <div className="pt-3 border-t border-[var(--border-hairline)] space-y-2">
+                <div className="text-[11px] text-[var(--text-tertiary)]">What changes</div>
+                <ul className="space-y-2">
+                  {p.changes.map((ch) => (
+                    <li key={ch} className="flex items-start gap-2 text-[13px] text-[var(--text-secondary)]">
+                      <Check size={14} className="mt-0.5 shrink-0 text-[var(--accent-primary)]" />
+                      {ch}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
             <Button
               variant={p.active ? 'secondary' : 'primary'}
@@ -203,7 +304,7 @@ export function ProfilesPage() {
                 toast.success(`${p.name} profile activated`);
               }}
             >
-              {p.active ? 'Active' : 'Activate'}
+              {p.active ? 'Currently active' : 'Switch to this profile'}
             </Button>
           </Card>
         ))}
@@ -245,49 +346,61 @@ export function ProfilesPage() {
   );
 }
 
+/* ───────────────────────── Alert thresholds ───────────────────────── */
+
 export function AlertsConfigPage() {
+  const [rows, setRows] = useState([
+    { id: 'disk', label: 'Low free disk space (C:)', val: '20', unit: '%', max: 100, hint: 'Alert when free space falls below this' },
+    { id: 'cpu', label: 'Sustained CPU load', val: '85', unit: '%', max: 100, hint: 'Alert when CPU stays above this' },
+    { id: 'temp', label: 'SSD / CPU temperature', val: '75', unit: '°C', max: 100, hint: 'Alert when temperature goes above this' },
+    { id: 'data', label: 'Daily data usage cap', val: '3.0', unit: 'GB', max: 10, hint: 'Alert when daily data goes above this' },
+  ]);
+
   return (
     <div className="space-y-6">
-      <PageHeader kicker="AUTOMATION" title="Alert thresholds" subtitle="Receive quiet notifications when metrics cross safe limits." />
-      <Card className="space-y-4">
-        {[
-          { label: 'Low free disk space (C:)', val: '20', unit: '%' },
-          { label: 'Sustained CPU load', val: '85', unit: '%' },
-          { label: 'SSD / CPU temperature', val: '75', unit: '°C' },
-          { label: 'Daily data usage cap', val: '3.0', unit: 'GB' },
-        ].map((row) => (
-          <div key={row.label} className="flex flex-wrap items-center justify-between gap-3 py-2 border-b border-[var(--border-hairline)] last:border-b-0">
-            <span className="text-sm font-medium">{row.label}</span>
-            <div className="flex items-center gap-2">
-              <Input defaultValue={row.val} mono className="w-20" />
-              <span className="font-mono text-xs text-[var(--text-secondary)] w-6">{row.unit}</span>
-              <Select defaultValue="Toast">
-                <option>Toast</option>
-                <option>Windows notification</option>
-                <option>Silent log</option>
-              </Select>
-            </div>
-          </div>
-        ))}
-      </Card>
+      <PageHeader kicker="AUTOMATION" title="Alert thresholds" subtitle="Get a quiet heads-up when something crosses a safe limit." />
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {rows.map((row) => {
+          const n = parseFloat(row.val);
+          const pct = Number.isFinite(n) ? Math.min(100, Math.max(0, (n / row.max) * 100)) : 0;
+          return (
+            <Card key={row.id} className="space-y-4 transition-colors duration-200 hover:border-[var(--border-strong)]">
+              <div>
+                <div className="text-[14px] font-semibold">{row.label}</div>
+                <div className="text-xs text-[var(--text-secondary)] mt-0.5">{row.hint}</div>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-baseline justify-between">
+                  <span className={autoMetric}>{row.val || '0'}<span className="text-[0.65em] text-[var(--text-secondary)]"> {row.unit}</span></span>
+                  <span className="text-[11px] text-[var(--text-tertiary)] tabular-nums">scale 0 to {row.max} {row.unit}</span>
+                </div>
+                <SegmentedProgress value={pct} segments={30} tone="warn" />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <Input
+                  value={row.val}
+                  onChange={(e) => setRows((p) => p.map((x) => (x.id === row.id ? { ...x, val: e.target.value } : x)))}
+                  mono
+                  className="w-24"
+                />
+                <span className="font-mono text-xs text-[var(--text-secondary)] w-6">{row.unit}</span>
+                <Select defaultValue="Toast">
+                  <option>Toast</option>
+                  <option>Windows notification</option>
+                  <option>Silent log</option>
+                </Select>
+              </div>
+            </Card>
+          );
+        })}
+      </div>
     </div>
   );
 }
 
-export function ReportsLandingPage() {
-  return (
-    <SectionLanding
-      groupId="reports"
-      subtitle="Audit every operation performed by DiskPilot and export formatted summaries."
-      stats={[
-        { label: 'LOGGED ACTIONS', value: '5', sublabel: 'last 7 days' },
-        { label: 'SPACE RECLAIMED', value: '3.5 GB', sublabel: 'this week' },
-        { label: 'UNDOABLE', value: '2', sublabel: 'batches' },
-        { label: 'FORMATS', value: '3', sublabel: 'PDF · CSV · HTML' },
-      ]}
-    />
-  );
-}
+/* ───────────────────────── Action log ───────────────────────── */
 
 export function ActionLogPage() {
   const [log, setLog] = useState<ActionLogEntry[]>([]);
@@ -341,12 +454,14 @@ export function ActionLogPage() {
         ? merged.filter((r) => r.isVfs)
         : merged.filter((r) => r.operation.toLowerCase().includes(opFilter.toLowerCase()));
 
+  const reclaimed = merged.filter((r) => r.status === 'Completed').reduce((a, r) => a + r.sizeBytes, 0);
+
   return (
     <div className="space-y-6">
       <PageHeader
         kicker="REPORTS"
         title="Action log"
-        subtitle="Audit trail of every cleanup, move, block, Explorer action, and irreversible shred."
+        subtitle="A record of everything the app has done, with undo where possible."
         actions={
           <SegmentedControl
             size="sm"
@@ -362,29 +477,33 @@ export function ActionLogPage() {
           />
         }
       />
-      <DataTable
-        rows={filtered}
-        getRowId={(r) => r.id}
-        columns={[
-          { id: 'time', header: 'Time', cell: (r) => <span className="font-mono text-xs">{r.timestamp}</span> },
-          { id: 'op', header: 'Operation', cell: (r) => <span className="font-medium">{r.operation}</span> },
-          { id: 'src', header: 'Source / Summary', cell: (r) => <span className="font-mono text-xs text-[var(--text-secondary)]">{r.source}</span> },
-          { id: 'size', header: 'Size', align: 'right', cell: (r) => <span className="font-mono text-xs">{r.sizeBytes > 0 ? formatBytes(r.sizeBytes) : '—'}</span> },
-          {
-            id: 'status',
-            header: 'Status',
-            cell: (r) => (
-              <Pill tone={r.status === 'Completed' ? 'healthy' : r.status === 'Undone' ? 'idle' : 'critical'}>
-                {r.status}
-              </Pill>
-            ),
-          },
-          {
-            id: 'undo',
-            header: '',
-            align: 'right',
-            cell: (r) =>
-              !r.irreversible && r.undoable ? (
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <AutoStat label="Actions logged" value={String(merged.length)} hint="all time" />
+        <AutoStat label="Can be undone" value={String(merged.filter((r) => !r.irreversible && r.undoable).length)} hint="still reversible" />
+        <AutoStat label="Space handled" value={formatBytes(reclaimed)} hint="completed actions" />
+        <AutoStat label="Permanent" value={String(merged.filter((r) => r.irreversible).length)} hint="cannot be undone" />
+      </div>
+
+      <Card className="divide-y divide-[var(--border-hairline)] p-0">
+        {filtered.length === 0 && (
+          <div className="py-12 text-center text-xs text-[var(--text-tertiary)]">No actions match this filter.</div>
+        )}
+        {filtered.map((r) => (
+          <div key={r.id} className="flex flex-wrap items-center justify-between gap-4 px-5 py-3.5">
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[14px] font-medium">{r.operation}</span>
+                <Pill tone={r.status === 'Completed' ? 'healthy' : r.status === 'Undone' ? 'idle' : 'critical'}>{r.status}</Pill>
+              </div>
+              <div className="font-mono text-[11px] text-[var(--text-tertiary)] truncate">{r.source}</div>
+            </div>
+            <div className="flex items-center gap-5">
+              <div className="text-right">
+                <div className="text-[13px] tabular-nums">{r.sizeBytes > 0 ? formatBytes(r.sizeBytes) : '—'}</div>
+                <div className="text-[11px] text-[var(--text-tertiary)] tabular-nums">{r.timestamp}</div>
+              </div>
+              {!r.irreversible && r.undoable ? (
                 <Button
                   size="sm"
                   variant="secondary"
@@ -399,31 +518,47 @@ export function ActionLogPage() {
                 >
                   Undo
                 </Button>
-              ) : null,
-          },
-        ]}
-      />
+              ) : (
+                <span className="w-[52px]" />
+              )}
+            </div>
+          </div>
+        ))}
+      </Card>
     </div>
   );
 }
 
+/* ───────────────────────── Export ───────────────────────── */
+
 export function ExportPage() {
+  const formats = [
+    { fmt: 'PDF Report', tag: 'PDF', icon: <FileText size={20} />, desc: 'A formatted summary of hardware, health, and cleanup opportunities. Best for sharing.' },
+    { fmt: 'CSV Data', tag: 'CSV', icon: <FileSpreadsheet size={20} />, desc: 'Raw rows for spreadsheets or checking many PCs at once.' },
+    { fmt: 'HTML Snapshot', tag: 'HTML', icon: <Globe size={20} />, desc: 'A single file you can open offline, with charts included.' },
+  ];
+
   return (
     <div className="space-y-6">
-      <PageHeader kicker="REPORTS" title="Export" subtitle="Bundle system diagnostics, storage reports, or audit logs." />
+      <PageHeader kicker="REPORTS" title="Export" subtitle="Save your system report as a file. Pick the format that suits you." />
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {[
-          { fmt: 'PDF Report', desc: 'Formatted executive summary of hardware, health, and cleanup opportunities.' },
-          { fmt: 'CSV Data', desc: 'Raw tabular dump suitable for spreadsheets or fleet auditing.' },
-          { fmt: 'HTML Snapshot', desc: 'Self-contained offline document with inline charts.' },
-        ].map((f) => (
-          <Card key={f.fmt} className="flex flex-col justify-between gap-4">
-            <div className="space-y-1.5">
-              <div className="text-[15px] font-semibold">{f.fmt}</div>
-              <p className="text-xs text-[var(--text-secondary)]">{f.desc}</p>
+        {formats.map((f) => (
+          <Card key={f.fmt} className="flex flex-col justify-between gap-5 transition-colors duration-200 hover:border-[var(--border-strong)]">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span
+                  className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)]"
+                  style={{ background: 'color-mix(in srgb, var(--accent-primary) 14%, transparent)', color: 'var(--accent-primary)' }}
+                >
+                  {f.icon}
+                </span>
+                <span className="text-[11px] font-mono text-[var(--text-tertiary)]">.{f.tag.toLowerCase()}</span>
+              </div>
+              <div className="text-[16px] font-semibold tracking-[-0.02em]">{f.fmt}</div>
+              <p className="text-[13px] text-[var(--text-secondary)]">{f.desc}</p>
             </div>
             <Button variant="primary" size="sm" onClick={() => toast.success(`Generated ${f.fmt} (simulated)`)}>
-              Generate
+              Generate {f.tag}
             </Button>
           </Card>
         ))}

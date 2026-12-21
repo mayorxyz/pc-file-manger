@@ -70,6 +70,18 @@ export interface AnalyzedFileRow {
   lockedBy?: string;
 }
 
+export interface StorageCategoryBreakdown {
+  id: string;
+  name: string;
+  description: string;
+  bytes: number;
+  itemCount: number;
+  colorVar: string;
+  locations: string[];
+  to: string;
+  reclaimable?: boolean;
+}
+
 export interface JunkCategory {
   id: string;
   name: string;

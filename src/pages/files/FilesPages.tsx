@@ -5,24 +5,18 @@ import {
   Plus,
   Search,
   Sparkles,
-  Play,
-  Pause,
   Tag,
-  ArrowUp,
-  ArrowDown,
-  RotateCcw,
-  FolderOpen,
-  X,
 } from 'lucide-react';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { PageStateBoundary } from '../../components/layout/DevStatePanel';
 import { SectionLanding } from '../_shared/SectionLanding';
-import { Button, Card, Input, Pill, ProgressBar, Select, Toggle } from '../../components/ui';
+import { Button, Card, Input, Pill, Select, Toggle } from '../../components/ui';
 import { DataTable, NavCard } from '../../components/data';
 import { ConflictCompareModal } from '../../components/explorer/ExtraDialogs';
+import { TransferCard } from '../../components/explorer/TransferCard';
 import { useVfsStore } from '../../mock/files/vfs';
 import { filesApi } from '../../api/files';
-import { formatBytes, formatDuration } from '../../lib/format';
+import { formatBytes } from '../../lib/format';
 import { toast } from '../../store/toasts';
 import type {
   ArrangeBatch,
@@ -40,6 +34,7 @@ export function FilesLandingPage() {
   return (
     <SectionLanding
       groupId="files"
+      cardLayout="list"
       subtitle="Browse tabs, search instantly, organize with tags, and run safe auto-arrange rules."
       stats={[
         { label: 'INDEXED FILES', value: '412K', sublabel: '3 drives' },
@@ -482,101 +477,26 @@ export function TransfersPage() {
             <Card className="py-12 text-center text-xs text-[var(--text-tertiary)]">No transfers in queue.</Card>
           ) : (
             jobs.map((j, idx) => {
-              const pct = Math.round((j.copiedBytes / Math.max(1, j.totalBytes)) * 100);
               return (
-                <Card key={j.id} className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold text-[14px]">{j.name}</span>
-                        <Pill
-                          tone={
-                            j.status === 'Running'
-                              ? 'running'
-                              : j.status === 'Completed'
-                                ? 'healthy'
-                                : j.status === 'Failed'
-                                  ? 'critical'
-                                  : 'idle'
-                          }
-                        >
-                          {j.status}
-                        </Pill>
-                        {j.conflicts && j.conflicts.length > 0 && (
-                          <Pill tone="warning">{j.conflicts.length} conflict{j.conflicts.length > 1 ? 's' : ''}</Pill>
-                        )}
-                      </div>
-                      <div className="font-mono text-[11px] text-[var(--text-tertiary)] mt-0.5 truncate">
-                        {j.source} → {j.destination}
-                      </div>
-                      {j.status === 'Failed' && j.errorMessage && (
-                        <div className="text-xs text-[var(--status-crit)] mt-1">{j.errorMessage}</div>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Button size="sm" variant="ghost" disabled={idx === 0} onClick={() => reorderTransfer(j.id, -1)} title="Move up">
-                        <ArrowUp size={13} />
-                      </Button>
-                      <Button size="sm" variant="ghost" disabled={idx === jobs.length - 1} onClick={() => reorderTransfer(j.id, 1)} title="Move down">
-                        <ArrowDown size={13} />
-                      </Button>
-                      {j.conflicts && j.conflicts.length > 0 && (
-                        <Button size="sm" variant="secondary" onClick={() => setConflictJobId(j.id)}>
-                          Resolve conflicts
-                        </Button>
-                      )}
-                      {j.status === 'Failed' && (
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          iconLeft={<RotateCcw size={13} />}
-                          onClick={() => {
-                            updateTransfer(j.id, { status: 'Running', errorMessage: undefined, speedMBs: 88 });
-                            toast.success('Resumed transfer', j.name);
-                          }}
-                        >
-                          Retry / Resume
-                        </Button>
-                      )}
-                      {(j.status === 'Running' || j.status === 'Paused') && (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          iconLeft={j.status === 'Running' ? <Pause size={13} /> : <Play size={13} />}
-                          onClick={() => updateTransfer(j.id, { status: j.status === 'Running' ? 'Paused' : 'Running' })}
-                        >
-                          {j.status === 'Running' ? 'Pause' : 'Resume'}
-                        </Button>
-                      )}
-                      <Button size="sm" variant="ghost" iconLeft={<FolderOpen size={13} />} onClick={() => navigate('/files/explorer')} title="Open destination">
-                        Open
-                      </Button>
-                      <Button size="sm" variant="ghost" onClick={() => { removeTransfer(j.id); toast.show('Removed job', j.name); }} title="Cancel / Remove">
-                        <X size={13} />
-                      </Button>
-                    </div>
-                  </div>
-                  <ProgressBar
-                    value={pct}
-                    tone={j.status === 'Completed' ? 'good' : j.status === 'Failed' ? 'crit' : 'default'}
-                  />
-                  <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-[var(--text-secondary)]">
-                    <span>
-                      {formatBytes(j.copiedBytes)} / {formatBytes(j.totalBytes)} ({pct}%) · {j.filesDone}/{j.filesTotal} files · {j.currentFile}
-                    </span>
-                    <div className="flex items-center gap-4">
-                      <span className="inline-flex items-center gap-2 font-sans text-xs">
-                        <span>Verify after copy</span>
-                        <Toggle
-                          size="sm"
-                          checked={j.verifyAfterCopy}
-                          onChange={(v) => updateTransfer(j.id, { verifyAfterCopy: v })}
-                        />
-                      </span>
-                      {j.status === 'Running' && <span>{j.speedMBs} MB/s · ETA {formatDuration(j.etaSec)}</span>}
-                    </div>
-                  </div>
-                </Card>
+                <TransferCard
+                  key={j.id}
+                  job={j}
+                  isFirst={idx === 0}
+                  isLast={idx === jobs.length - 1}
+                  onToggle={() => updateTransfer(j.id, { status: j.status === 'Running' ? 'Paused' : 'Running' })}
+                  onRetry={() => {
+                    updateTransfer(j.id, { status: 'Running', errorMessage: undefined, speedMBs: 88 });
+                    toast.success('Resumed transfer', j.name);
+                  }}
+                  onMove={(direction) => reorderTransfer(j.id, direction)}
+                  onRemove={() => {
+                    removeTransfer(j.id);
+                    toast.show('Removed job', j.name);
+                  }}
+                  onOpen={() => navigate('/files/explorer')}
+                  onResolve={() => setConflictJobId(j.id)}
+                  onVerify={(enabled) => updateTransfer(j.id, { verifyAfterCopy: enabled })}
+                />
               );
             })
           )}

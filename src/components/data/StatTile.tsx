@@ -7,6 +7,8 @@ export interface StatTileProps {
   delta?: string;
   deltaTone?: 'good' | 'bad' | 'neutral';
   deltaCaption?: string;
+  /** Tighter padding & type for dense bento/telemetry strips */
+  dense?: boolean;
   className?: string;
 }
 
@@ -17,30 +19,50 @@ export function StatTile({
   delta,
   deltaTone = 'neutral',
   deltaCaption,
+  dense = false,
   className,
 }: StatTileProps) {
   return (
     <div
       className={cn(
-        'bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[var(--radius-card)] p-5 flex flex-col justify-between min-h-[126px]',
+        'min-w-0 overflow-hidden bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[var(--radius-card)] flex flex-col justify-between',
+        dense ? 'p-2.5 min-h-[74px] gap-1.5' : 'p-3 min-h-[84px] gap-2',
         className,
       )}
     >
-      <div className="font-mono-label truncate">{label}</div>
-      <div className="mt-2.5 flex items-baseline gap-2 flex-wrap">
-        <span className="text-[32px] leading-none font-medium tracking-[-0.03em] text-[var(--text-primary)] tabular-nums">
+      {/* Top label */}
+      <div
+        className="font-mono-label truncate min-w-0"
+        title={label}
+      >
+        {label}
+      </div>
+
+      {/* Primary metric + optional unit/sublabel */}
+      <div className="min-w-0 flex items-baseline gap-1.5 flex-wrap">
+        <span
+          className={cn(
+            'min-w-0 max-w-full leading-none font-medium tracking-[-0.03em] text-[var(--text-primary)] tabular-nums truncate',
+            dense ? 'text-[20px]' : 'text-[clamp(20px,2.1vw,24px)]',
+          )}
+          title={value}
+        >
           {value}
         </span>
         {sublabel && (
-          <span className="text-[13px] text-[var(--text-secondary)] tabular-nums">{sublabel}</span>
+          <span className="min-w-0 text-[11px] leading-tight text-[var(--text-secondary)] tabular-nums truncate">
+            {sublabel}
+          </span>
         )}
       </div>
+
+      {/* Footer delta & caption */}
       {(delta || deltaCaption) && (
-        <div className="mt-2.5 flex items-center gap-1.5 text-xs">
+        <div className="min-w-0 flex items-baseline gap-1.5 text-[11px] leading-tight">
           {delta && (
             <span
               className={cn(
-                'font-mono font-medium tabular-nums',
+                'shrink-0 font-mono font-medium tabular-nums',
                 deltaTone === 'good' && 'text-[var(--status-good)]',
                 deltaTone === 'bad' && 'text-[var(--status-crit)]',
                 deltaTone === 'neutral' && 'text-[var(--text-secondary)]',
@@ -50,7 +72,12 @@ export function StatTile({
             </span>
           )}
           {deltaCaption && (
-            <span className="font-mono text-[11px] text-[var(--text-tertiary)]">{deltaCaption}</span>
+            <span
+              className="min-w-0 flex-1 font-mono text-[10px] text-[var(--text-tertiary)] truncate"
+              title={deltaCaption}
+            >
+              {deltaCaption}
+            </span>
           )}
         </div>
       )}

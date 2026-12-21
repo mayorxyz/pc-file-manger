@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Lock, Unlock, Shield } from 'lucide-react';
+import { Lock, Unlock, Shield, Camera, Mic, MapPin, Usb } from 'lucide-react';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { PageStateBoundary } from '../../components/layout/DevStatePanel';
 import { SectionLanding } from '../_shared/SectionLanding';
 import { Button, Card, Input, Modal, Pill, Toggle } from '../../components/ui';
-import { DataTable } from '../../components/data';
+import { SegmentedProgress } from '../../components/explorer/SegmentedProgress';
 import { securityApi } from '../../api/security';
 import { formatBytes } from '../../lib/format';
 import { toast } from '../../store/toasts';
@@ -14,6 +14,7 @@ export function SecurityLandingPage() {
   return (
     <SectionLanding
       groupId="security"
+      cardLayout="list"
       subtitle="Audit startup persistence, review device permissions, guard USB drives, and lock sensitive folders."
       stats={[
         { label: 'NEW ENTRIES', value: '2', delta: 'Since last scan', deltaTone: 'bad' },
@@ -25,49 +26,129 @@ export function SecurityLandingPage() {
   );
 }
 
+const secMetric =
+  'text-[clamp(20px,2.2vw,24px)] leading-none font-medium tracking-[-0.03em] tabular-nums';
+
+function SecStat({ label, value, hint, bad }: { label: string; value: string; hint?: string; bad?: boolean }) {
+  return (
+    <div className="rounded-[var(--radius-control)] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] px-4 py-3 min-w-0">
+      <div className="text-[12px] text-[var(--text-tertiary)] mb-2">{label}</div>
+      <div className={`${secMetric} truncate ${bad ? 'text-[var(--status-crit)]' : ''}`}>{value}</div>
+      {hint && <div className="text-[12px] text-[var(--text-secondary)] mt-1.5 truncate">{hint}</div>}
+    </div>
+  );
+}
+
+const secChip = (active: boolean) =>
+  `inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-xs border cursor-pointer transition-colors duration-150 ${
+    active
+      ? 'bg-[var(--bg-surface-active)] border-[var(--border-strong)] text-[var(--text-primary)]'
+      : 'bg-transparent border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)]'
+  }`;
+
+/* ───────────────────────── Startup audit ───────────────────────── */
+
 export function StartupAuditPage() {
   const [entries, setEntries] = useState<StartupEntry[]>([]);
+  const [filter, setFilter] = useState<'all' | 'review'>('all');
 
   useEffect(() => {
     securityApi.getStartupAudit().then(setEntries);
   }, []);
 
+  const unsigned = (r: StartupEntry) => r.signature !== 'Verified';
+  const needsReview = (r: StartupEntry) => r.isNew || unsigned(r);
+
+  const reviewCount = entries.filter(needsReview).length;
+  const shown = (filter === 'review' ? entries.filter(needsReview) : entries)
+    .slice()
+    .sort((a, b) => Number(needsReview(b)) - Number(needsReview(a)));
+
   return (
     <div className="space-y-6">
-      <PageHeader kicker="SECURITY" title="Startup audit" subtitle="Inspect registry run keys, scheduled tasks, and unsigned entries." />
+      <PageHeader kicker="SECURITY" title="Startup audit" subtitle="Programs that start with Windows. Check anything new or unsigned." />
       <PageStateBoundary>
-        <DataTable
-          rows={entries}
-          getRowId={(r) => r.id}
-          columns={[
-            {
-              id: 'name',
-              header: 'Entry',
-              cell: (r) => (
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium">{r.name}</span>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <SecStat label="Startup entries" value={String(entries.length)} hint="total" />
+          <SecStat label="New since last scan" value={String(entries.filter((e) => e.isNew).length)} hint="just added" />
+          <SecStat label="Unsigned" value={String(entries.filter(unsigned).length)} hint="unknown publisher" bad={entries.some(unsigned)} />
+          <SecStat label="Disabled" value={String(entries.filter((e) => !e.enabled).length)} hint="by you" />
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={secChip(filter === 'all')} onClick={() => setFilter('all')}>
+            All <span className="tabular-nums text-[var(--text-tertiary)]">{entries.length}</span>
+          </button>
+          <button type="button" className={secChip(filter === 'review')} onClick={() => setFilter('review')}>
+            Needs review <span className="tabular-nums text-[var(--text-tertiary)]">{reviewCount}</span>
+          </button>
+        </div>
+
+        <div className="space-y-3">
+          {shown.length === 0 && (
+            <Card className="py-12 text-center text-xs text-[var(--text-tertiary)]">Nothing to review.</Card>
+          )}
+          {shown.map((r) => {
+            const risky = unsigned(r);
+            return (
+              <Card
+                key={r.id}
+                className={`flex flex-wrap items-center justify-between gap-4 transition-colors duration-200 hover:border-[var(--border-strong)] ${!r.enabled ? 'opacity-60' : ''}`}
+                style={
+                  risky
+                    ? { borderColor: 'color-mix(in srgb, var(--status-crit) 45%, transparent)' }
+                    : r.isNew
+                      ? { borderColor: 'color-mix(in srgb, var(--status-warn, #E0A33A) 45%, transparent)' }
+                      : undefined
+                }
+              >
+                <div className="min-w-0 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-[14px]">{r.name}</span>
                     {r.isNew && <Pill tone="warning">New</Pill>}
+                    <Pill tone={risky ? 'critical' : 'healthy'}>{risky ? r.signature : 'Verified publisher'}</Pill>
                   </div>
-                  <div className="font-mono text-[10px] text-[var(--text-tertiary)]">{r.path}</div>
+                  <div className="text-xs text-[var(--text-secondary)]">{r.type}</div>
+                  <div className="font-mono text-[11px] text-[var(--text-tertiary)] truncate">{r.path}</div>
                 </div>
-              ),
-            },
-            { id: 'type', header: 'Type', cell: (r) => r.type },
-            { id: 'sig', header: 'Signature', cell: (r) => <Pill tone={r.signature === 'Verified' ? 'healthy' : 'critical'}>{r.signature}</Pill> },
-            {
-              id: 'act',
-              header: '',
-              align: 'right',
-              cell: (r) => (
-                <Button size="sm" variant="secondary" disabled={!r.enabled} onClick={() => { setEntries((p) => p.map((x) => (x.id === r.id ? { ...x, enabled: false } : x))); toast.show(`Disabled ${r.name}`); }}>
+                <Button
+                  size="sm"
+                  variant={risky && r.enabled ? 'danger' : 'secondary'}
+                  disabled={!r.enabled}
+                  onClick={() => {
+                    setEntries((p) => p.map((x) => (x.id === r.id ? { ...x, enabled: false } : x)));
+                    toast.show(`Disabled ${r.name}`);
+                  }}
+                >
                   {r.enabled ? 'Disable' : 'Disabled'}
                 </Button>
-              ),
-            },
-          ]}
-        />
+              </Card>
+            );
+          })}
+        </div>
       </PageStateBoundary>
+    </div>
+  );
+}
+
+/* ───────────────────────── Permissions ───────────────────────── */
+
+function PermCell({ icon, label, value }: { icon: React.ReactNode; label: string; value: string | null | undefined }) {
+  const used = !!value;
+  return (
+    <div
+      className={`rounded-[var(--radius-control)] border px-3.5 py-3 ${
+        used ? 'border-[var(--border-strong)] bg-[var(--bg-canvas)]' : 'border-[var(--border-hairline)] opacity-60'
+      }`}
+    >
+      <div className="flex items-center gap-2 text-[12px] text-[var(--text-secondary)] mb-1.5">
+        {icon}
+        {label}
+      </div>
+      <div className={`text-[13px] ${used ? 'font-medium tabular-nums' : 'text-[var(--text-tertiary)]'}`}>
+        {value ?? 'No access'}
+      </div>
+      {used && <div className="text-[11px] text-[var(--text-tertiary)] mt-0.5">last used</div>}
     </div>
   );
 }
@@ -79,23 +160,52 @@ export function PermissionsPage() {
     securityApi.getPermissions().then(setRows);
   }, []);
 
+  const withAccess = rows.filter((r) => r.camera || r.microphone || r.location);
+
   return (
     <div className="space-y-6">
-      <PageHeader kicker="SECURITY" title="Permissions" subtitle="Last access timestamps for camera, microphone, and location." />
-      <DataTable
-        rows={rows}
-        getRowId={(r) => r.id}
-        columns={[
-          { id: 'app', header: 'App', cell: (r) => <span className="font-medium">{r.app}</span> },
-          { id: 'cam', header: 'Camera', cell: (r) => <span className="font-mono text-xs text-[var(--text-secondary)]">{r.camera ?? '—'}</span> },
-          { id: 'mic', header: 'Microphone', cell: (r) => <span className="font-mono text-xs text-[var(--text-secondary)]">{r.microphone ?? '—'}</span> },
-          { id: 'loc', header: 'Location', cell: (r) => <span className="font-mono text-xs text-[var(--text-secondary)]">{r.location ?? '—'}</span> },
-          { id: 'act', header: '', align: 'right', cell: (r) => <Button size="sm" variant="danger" onClick={() => { setRows((p) => p.map((x) => (x.id === r.id ? { ...x, camera: null, microphone: null, location: null } : x))); toast.show(`Revoked permissions for ${r.app}`); }}>Revoke all</Button> },
-        ]}
-      />
+      <PageHeader kicker="SECURITY" title="Permissions" subtitle="Which apps have used your camera, microphone, or location, and when." />
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <SecStat label="Apps with access" value={String(withAccess.length)} hint={`of ${rows.length} apps`} />
+        <SecStat label="Camera" value={String(rows.filter((r) => r.camera).length)} hint="apps" />
+        <SecStat label="Microphone" value={String(rows.filter((r) => r.microphone).length)} hint="apps" />
+        <SecStat label="Location" value={String(rows.filter((r) => r.location).length)} hint="apps" />
+      </div>
+
+      <div className="space-y-3">
+        {rows.map((r) => {
+          const has = !!(r.camera || r.microphone || r.location);
+          return (
+            <Card key={r.id} className="space-y-4 transition-colors duration-200 hover:border-[var(--border-strong)]">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="font-semibold text-[15px]">{r.app}</span>
+                <Button
+                  size="sm"
+                  variant="danger"
+                  disabled={!has}
+                  onClick={() => {
+                    setRows((p) => p.map((x) => (x.id === r.id ? { ...x, camera: null, microphone: null, location: null } : x)));
+                    toast.show(`Revoked permissions for ${r.app}`);
+                  }}
+                >
+                  Revoke all
+                </Button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <PermCell icon={<Camera size={14} />} label="Camera" value={r.camera} />
+                <PermCell icon={<Mic size={14} />} label="Microphone" value={r.microphone} />
+                <PermCell icon={<MapPin size={14} />} label="Location" value={r.location} />
+              </div>
+            </Card>
+          );
+        })}
+      </div>
     </div>
   );
 }
+
+/* ───────────────────────── USB guard ───────────────────────── */
 
 export function UsbPage() {
   const [devices, setDevices] = useState<UsbDevice[]>([]);
@@ -105,31 +215,73 @@ export function UsbPage() {
     securityApi.getUsbDevices().then(setDevices);
   }, []);
 
+  const connected = devices.filter((d) => d.status === 'Connected').length;
+
   return (
     <div className="space-y-6">
-      <PageHeader kicker="SECURITY" title="USB guard" subtitle="Connected removable media, autorun protection, and shortcut repair." />
-      <Card padding="sm" className="flex items-center justify-between">
-        <div>
-          <div className="text-sm font-medium">Block USB autorun</div>
-          <div className="text-xs text-[var(--text-secondary)]">Prevents removable drives from launching scripts on plug-in.</div>
+      <PageHeader kicker="SECURITY" title="USB guard" subtitle="Drives plugged into this PC, and protection against malicious USB sticks." />
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <SecStat label="Connected now" value={String(connected)} hint={`${devices.length} seen in total`} />
+        <div className="md:col-span-2">
+          <Card padding="sm" className="h-full flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <span
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                style={{
+                  background: `color-mix(in srgb, ${autorunBlock ? 'var(--status-good, #3FB67A)' : 'var(--status-warn, #E0A33A)'} 16%, transparent)`,
+                  color: autorunBlock ? 'var(--status-good, #3FB67A)' : 'var(--status-warn, #E0A33A)',
+                }}
+              >
+                <Shield size={18} />
+              </span>
+              <div className="min-w-0">
+                <div className="text-[14px] font-medium">Block USB autorun {autorunBlock ? 'is on' : 'is off'}</div>
+                <div className="text-xs text-[var(--text-secondary)]">Stops drives from launching scripts when plugged in.</div>
+              </div>
+            </div>
+            <Toggle checked={autorunBlock} onChange={setAutorunBlock} />
+          </Card>
         </div>
-        <Toggle checked={autorunBlock} onChange={setAutorunBlock} />
-      </Card>
-      <DataTable
-        rows={devices}
-        getRowId={(r) => r.id}
-        columns={[
-          { id: 'name', header: 'Device', cell: (r) => <div><div className="font-medium">{r.name}</div><div className="font-mono text-[10px] text-[var(--text-tertiary)]">SN {r.serial}</div></div> },
-          { id: 'status', header: 'Status', cell: (r) => <Pill tone={r.status === 'Connected' ? 'healthy' : 'idle'}>{r.status}</Pill> },
-          { id: 'seen', header: 'Last seen', cell: (r) => <span className="font-mono text-xs">{r.lastSeen}</span> },
-          { id: 'act', header: '', align: 'right', cell: (r) => r.status === 'Connected' && r.letter ? <Button size="sm" variant="secondary" onClick={() => toast.success(`Safe to remove ${r.letter}`)}>Safe eject</Button> : null },
-        ]}
-      />
+      </div>
+
+      <div className="space-y-3">
+        {devices.map((r) => {
+          const on = r.status === 'Connected';
+          return (
+            <Card key={r.id} className={`flex flex-wrap items-center justify-between gap-4 ${on ? '' : 'opacity-70'}`}>
+              <div className="flex items-center gap-3 min-w-0">
+                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-[var(--bg-canvas)] border border-[var(--border-hairline)] ${on ? 'text-[var(--status-good,#3FB67A)]' : 'text-[var(--text-tertiary)]'}`}>
+                  <Usb size={18} />
+                </span>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-[14px]">{r.name}</span>
+                    <Pill tone={on ? 'healthy' : 'idle'}>{r.status}</Pill>
+                  </div>
+                  <div className="text-xs text-[var(--text-secondary)] mt-0.5">
+                    {r.letter ? `Drive ${r.letter} · ` : ''}Last seen {r.lastSeen}
+                  </div>
+                  <div className="font-mono text-[11px] text-[var(--text-tertiary)]">SN {r.serial}</div>
+                </div>
+              </div>
+              {on && r.letter && (
+                <Button size="sm" variant="secondary" onClick={() => toast.success(`Safe to remove ${r.letter}`)}>
+                  Safe eject
+                </Button>
+              )}
+            </Card>
+          );
+        })}
+      </div>
+
       <Card className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <div className="font-mono-label">REPAIR TOOL</div>
-          <div className="text-sm font-semibold mt-1">Fix hidden files from shortcut virus</div>
-          <p className="text-xs text-[var(--text-secondary)]">Restores hidden attributes on removable drives and removes malicious .lnk stubs.</p>
+        <div className="min-w-0">
+          <div className="text-[12px] text-[var(--text-tertiary)] mb-1">Repair tool</div>
+          <div className="text-[14px] font-semibold">Fix hidden files from a shortcut virus</div>
+          <p className="text-[13px] text-[var(--text-secondary)] mt-1">
+            Makes hidden files visible again on USB drives and removes the fake shortcuts.
+          </p>
         </div>
         <Button size="sm" variant="secondary" iconLeft={<Shield size={14} />} onClick={() => toast.success('No hidden shortcut infections found on E:')}>
           Scan USB E:
@@ -138,6 +290,8 @@ export function UsbPage() {
     </div>
   );
 }
+
+/* ───────────────────────── Vault ───────────────────────── */
 
 export function VaultPage() {
   const [vaults, setVaults] = useState<VaultFolder[]>([]);
@@ -148,38 +302,70 @@ export function VaultPage() {
     securityApi.getVaults().then(setVaults);
   }, []);
 
+  const totalBytes = vaults.reduce((a, v) => a + v.sizeBytes, 0);
+  const lockedCount = vaults.filter((v) => v.locked).length;
+
   return (
     <div className="space-y-6">
       <PageHeader
         kicker="SECURITY"
         title="Vault"
-        subtitle="Password-locked local folders kept hidden from indexing."
+        subtitle="Password-locked folders that stay hidden from search."
         actions={<Button variant="primary" onClick={() => setModalOpen(true)}>Create vault</Button>}
       />
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <SecStat label="Vaults" value={String(vaults.length)} hint="on this PC" />
+        <SecStat label="Locked" value={`${lockedCount}/${vaults.length}`} hint={lockedCount === vaults.length ? 'all protected' : 'some are open'} bad={lockedCount < vaults.length} />
+        <SecStat label="Protected data" value={formatBytes(totalBytes)} hint="across all vaults" />
+      </div>
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {vaults.map((v) => (
-          <Card key={v.id} className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 font-semibold">
-                {v.locked ? <Lock size={15} /> : <Unlock size={15} className="text-[var(--status-good)]" />}
-                <span>{v.name}</span>
+          <Card key={v.id} className="space-y-4 transition-colors duration-200 hover:border-[var(--border-strong)]">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <span
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
+                  style={{
+                    background: `color-mix(in srgb, ${v.locked ? 'var(--text-secondary)' : 'var(--status-good, #3FB67A)'} 14%, transparent)`,
+                    color: v.locked ? 'var(--text-secondary)' : 'var(--status-good, #3FB67A)',
+                  }}
+                >
+                  {v.locked ? <Lock size={18} /> : <Unlock size={18} />}
+                </span>
+                <div className="min-w-0">
+                  <div className="font-semibold text-[15px] truncate">{v.name}</div>
+                  <div className="font-mono text-[11px] text-[var(--text-tertiary)] truncate">{v.path}</div>
+                </div>
               </div>
               <Pill tone={v.locked ? 'idle' : 'healthy'}>{v.locked ? 'Locked' : 'Unlocked'}</Pill>
             </div>
-            <div className="font-mono text-[11px] text-[var(--text-tertiary)]">{v.path}</div>
-            <div className="flex items-center justify-between pt-2 border-t border-[var(--border-hairline)] text-xs">
-              <span className="font-mono text-[var(--text-secondary)]">{v.fileCount} files · {formatBytes(v.sizeBytes)}</span>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => {
-                  setVaults((p) => p.map((x) => (x.id === v.id ? { ...x, locked: !x.locked } : x)));
-                  toast.show(v.locked ? `Unlocked ${v.name} (simulated)` : `Locked ${v.name}`);
-                }}
-              >
-                {v.locked ? 'Unlock' : 'Lock'}
-              </Button>
+
+            <div className="space-y-2">
+              <div className="flex justify-between text-[12px] text-[var(--text-secondary)] tabular-nums">
+                <span>{v.fileCount} files</span>
+                <span>{formatBytes(v.sizeBytes)}</span>
+              </div>
+              <SegmentedProgress
+                value={totalBytes ? (v.sizeBytes / totalBytes) * 100 : 0}
+                tone={v.locked ? 'default' : 'good'}
+                segments={24}
+              />
+              <div className="text-[11px] text-[var(--text-tertiary)]">Share of all vault data</div>
             </div>
+
+            <Button
+              size="sm"
+              variant={v.locked ? 'secondary' : 'primary'}
+              className="w-full"
+              onClick={() => {
+                setVaults((p) => p.map((x) => (x.id === v.id ? { ...x, locked: !x.locked } : x)));
+                toast.show(v.locked ? `Unlocked ${v.name} (simulated)` : `Locked ${v.name}`);
+              }}
+            >
+              {v.locked ? 'Unlock vault' : 'Lock vault'}
+            </Button>
           </Card>
         ))}
       </div>

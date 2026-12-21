@@ -9,11 +9,13 @@ export function SectionLanding({
   subtitle,
   stats,
   hero,
+  cardLayout = 'grid',
 }: {
   groupId: string;
   subtitle: string;
   stats?: { label: string; value: string; sublabel?: string; delta?: string; deltaTone?: 'good' | 'bad' | 'neutral'; deltaCaption?: string }[];
   hero?: React.ReactNode;
+  cardLayout?: 'grid' | 'list';
 }) {
   const group = ROUTE_GROUPS.find((g) => g.id === groupId);
   if (!group) return null;
@@ -24,7 +26,7 @@ export function SectionLanding({
       <PageStateBoundary>
         <div className="space-y-6">
           {hero}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className={cardLayout === 'list' ? 'flex flex-col gap-3' : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4'}>
             {group.items.map((item) => {
               const Icon = item.icon;
               return (

@@ -37,6 +37,7 @@ export function PerformanceLandingPage() {
   return (
     <SectionLanding
       groupId="performance"
+      cardLayout="list"
       subtitle="Live task monitoring, process controls, startup impact, and Windows services."
       hero={
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -185,7 +186,18 @@ export function ProcessesPage() {
                         </div>
                       </td>
                       <td className="px-3">
-                        <Pill tone={p.status === 'Running' ? 'running' : 'idle'}>{p.status}</Pill>
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium whitespace-nowrap">
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              'w-1.5 h-1.5 rounded-full shrink-0',
+                              p.status === 'Running' ? 'bg-[var(--status-good)]' : 'bg-[var(--text-tertiary)]',
+                            )}
+                          />
+                          <span className={p.status === 'Running' ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'}>
+                            {p.status}
+                          </span>
+                        </span>
                       </td>
                       <td className={cn('px-3 text-right font-mono text-xs tabular-nums', heatClass(p.cpu, 6, 3))}>
                         {p.cpu.toFixed(1)}%

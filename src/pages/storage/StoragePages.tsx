@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { HardDrive, FolderOpen, ScanSearch, Trash2, Copy, FileArchive, RotateCcw, Code2 } from 'lucide-react';
+import { HardDrive, FolderOpen, ScanSearch, Trash2, Copy, FileArchive, RotateCcw, Code2, ChevronRight, ArrowUpRight } from 'lucide-react';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { PageStateBoundary } from '../../components/layout/DevStatePanel';
 import { SectionLanding } from '../_shared/SectionLanding';
-import { Button, Card, Checkbox, ConfirmModal, Input, Pill, ProgressBar, SegmentedControl, Select } from '../../components/ui';
+import { Button, Card, Checkbox, ConfirmModal, GlassRange, Input, Pill, ProgressBar, SegmentedControl, Select } from '../../components/ui';
 import { DataTable, KeyValueList, NavCard, StatTile, TreeTable, Treemap, TrendLineChart, UsageBar } from '../../components/data';
 import { storageApi } from '../../api/storage';
 import { formatBytes, formatNumber, GB } from '../../lib/format';
@@ -17,13 +17,64 @@ import type {
   FolderSummary,
   JunkCategory,
   RecycleItem,
+  StorageCategoryBreakdown,
 } from '../../types';
 
 export function StorageLandingPage() {
+  const [categories, setCategories] = useState<StorageCategoryBreakdown[]>([]);
+
+  useEffect(() => {
+    storageApi.getStorageBreakdown().then(setCategories);
+  }, []);
+
+  const totalUsed = categories.reduce((sum, c) => sum + c.bytes, 0);
+
   return (
     <SectionLanding
       groupId="storage"
       subtitle="Inspect drives, visualize folder weight, clean safe junk, and forecast free space."
+      cardLayout="list"
+      hero={
+        categories.length > 0 ? (
+          <Link
+            to="/storage/breakdown"
+            className="group block bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-[var(--radius-card)] p-5 transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-surface-subtle)]"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="font-mono-label flex items-center gap-1">
+                WHAT'S USING YOUR STORAGE
+                <ChevronRight size={12} className="transition-transform group-hover:translate-x-0.5" />
+              </div>
+              <span className="text-[11px] font-medium text-[var(--text-secondary)] group-hover:text-[var(--text-primary)] transition-colors">
+                View storage breakdown →
+              </span>
+            </div>
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 mt-1.5">
+              <span className="text-[clamp(20px,2.1vw,24px)] leading-none font-medium tracking-[-0.03em] tabular-nums text-[var(--text-primary)]">
+                {formatBytes(totalUsed)}
+              </span>
+              <span className="text-xs text-[var(--text-secondary)]">used on C: of {formatBytes(237 * GB, 0)}</span>
+            </div>
+            <div className="mt-4">
+              <UsageBar
+                total={totalUsed}
+                showLegend={false}
+                formatValue={(v) => formatBytes(v)}
+                segments={categories.map((c) => ({ label: c.name, value: c.bytes, color: c.colorVar }))}
+              />
+            </div>
+            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-[11px] text-[var(--text-secondary)]">
+              {categories.slice(0, 4).map((c) => (
+                <span key={c.id} className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-[2px]" style={{ backgroundColor: c.colorVar }} />
+                  {c.name}
+                  <span className="font-mono text-[var(--text-primary)] tabular-nums">{formatBytes(c.bytes)}</span>
+                </span>
+              ))}
+            </div>
+          </Link>
+        ) : undefined
+      }
       stats={[
         { label: 'TOTAL CAPACITY', value: '1.3 TB', sublabel: '3 drives' },
         { label: 'FREE ON C:', value: '41 GB', delta: '-6.2 GB', deltaTone: 'bad', deltaCaption: 'vs last week' },
@@ -31,6 +82,205 @@ export function StorageLandingPage() {
         { label: 'FORECAST', value: '~7 wks', sublabel: 'until C: full', delta: '+0.8 GB/d', deltaTone: 'neutral' },
       ]}
     />
+  );
+}
+
+export function StorageBreakdownPage() {
+  const navigate = useNavigate();
+  const [categories, setCategories] = useState<StorageCategoryBreakdown[]>([]);
+  const [topFolders, setTopFolders] = useState<FolderSummary[]>([]);
+  const [drive, setDrive] = useState<DriveInfo | null>(null);
+
+  useEffect(() => {
+    storageApi.getStorageBreakdown().then(setCategories);
+    storageApi.getLargestFolders().then(setTopFolders);
+    storageApi.getDrive('c').then(setDrive);
+  }, []);
+
+  const totalUsed = categories.reduce((sum, c) => sum + c.bytes, 0);
+  const totalItems = categories.reduce((sum, c) => sum + c.itemCount, 0);
+  const totalBytes = drive?.totalBytes ?? 237 * GB;
+  const freeBytes = Math.max(0, totalBytes - totalUsed);
+  const usedPercent = totalBytes > 0 ? (totalUsed / totalBytes) * 100 : 0;
+  const freePercent = Math.max(0, 100 - usedPercent);
+  const reclaimable = categories.filter((c) => c.reclaimable).reduce((sum, c) => sum + c.bytes, 0);
+  const tempBytes = categories.find((c) => c.id === 'temp')?.bytes ?? 9.9 * GB;
+  const recycleBytes = categories.find((c) => c.id === 'recycle')?.bytes ?? 7.8 * GB;
+
+  const cleanupLinks = [
+    { title: 'Temporary files', description: 'Windows temp, update cache, browser cache', bytes: tempBytes, to: '/storage/cleanup/junk', Icon: Trash2 },
+    { title: 'Recycle Bin', description: 'Recoverable deleted files', bytes: recycleBytes, to: '/storage/cleanup/recycle', Icon: RotateCcw },
+    { title: 'Old & unused', description: 'Files untouched for over 180 days', bytes: 8.1 * GB, to: '/storage/cleanup/old', Icon: FileArchive },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        kicker="STORAGE · C:"
+        title="Storage breakdown"
+        subtitle="What's occupying space on C: — by file type, apps, temporary files, and Recycle Bin."
+        actions={
+          <>
+            <Button variant="secondary" size="sm" iconLeft={<Trash2 size={13} />} onClick={() => navigate('/storage/cleanup/junk')}>
+              Clean temp files
+            </Button>
+            <Button variant="primary" size="sm" iconLeft={<ScanSearch size={13} />} onClick={() => navigate('/storage/analyzer')}>
+              Open analyzer
+            </Button>
+          </>
+        }
+      />
+      <PageStateBoundary>
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <StatTile
+              label="USED ON C:"
+              value={formatBytes(totalUsed)}
+              sublabel={`of ${formatBytes(totalBytes, 0)}`}
+              delta={`${usedPercent.toFixed(0)}% full`}
+              deltaTone="bad"
+              deltaCaption="low space"
+            />
+            <StatTile
+              label="FREE SPACE"
+              value={formatBytes(freeBytes, 0)}
+              sublabel="available"
+              delta={`${freePercent.toFixed(0)}% free`}
+              deltaTone="neutral"
+              deltaCaption="on system drive"
+            />
+            <StatTile
+              label="RECLAIMABLE"
+              value={formatBytes(reclaimable)}
+              sublabel="temp + bin"
+              delta="Safe to review"
+              deltaTone="good"
+              deltaCaption="temporary files + Recycle Bin"
+            />
+          </div>
+
+          <Card className="space-y-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div>
+                <div className="font-mono-label">USED SPACE BY CATEGORY</div>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                  Largest first — select a category to inspect it or clean it up.
+                </p>
+              </div>
+              <span className="font-mono text-xs text-[var(--text-secondary)] tabular-nums">
+                {formatNumber(totalItems)} items · {formatBytes(totalUsed)}
+              </span>
+            </div>
+            <UsageBar
+              total={totalUsed}
+              showLegend={false}
+              formatValue={(v) => formatBytes(v)}
+              segments={categories.map((c) => ({ label: c.name, value: c.bytes, color: c.colorVar }))}
+            />
+            <div className="divide-y divide-[var(--border-hairline)] border-t border-[var(--border-hairline)] -mx-5">
+              {categories.map((c) => {
+                const pct = totalUsed > 0 ? (c.bytes / totalUsed) * 100 : 0;
+                return (
+                  <Link
+                    key={c.id}
+                    to={c.to}
+                    className="group flex flex-wrap items-center gap-3 sm:gap-4 px-5 py-3.5 transition-colors hover:bg-[var(--bg-surface-hover)]"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{ backgroundColor: c.colorVar }}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[14px] font-semibold text-[var(--text-primary)]">{c.name}</span>
+                        {c.reclaimable && <Pill tone="warning">Reclaimable</Pill>}
+                      </div>
+                      <p className="text-xs text-[var(--text-secondary)] mt-0.5">{c.description}</p>
+                      <div className="font-mono text-[11px] text-[var(--text-tertiary)] truncate mt-0.5">
+                        {c.locations.join('  ·  ')}
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="font-mono text-sm font-medium tabular-nums text-[var(--text-primary)]">
+                        {formatBytes(c.bytes)}
+                      </div>
+                      <div className="font-mono text-[11px] text-[var(--text-tertiary)] tabular-nums">
+                        {pct.toFixed(1)}% · {formatNumber(c.itemCount)} items
+                      </div>
+                    </div>
+                    <ChevronRight
+                      size={15}
+                      className="text-[var(--text-tertiary)] group-hover:text-[var(--text-primary)] transition-colors shrink-0"
+                    />
+                  </Link>
+                );
+              })}
+            </div>
+          </Card>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            <Card className="lg:col-span-7 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="font-mono-label">LARGEST FOLDERS</div>
+                <Link
+                  to="/storage/analyzer"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                >
+                  Open analyzer <ArrowUpRight size={13} />
+                </Link>
+              </div>
+              <div className="divide-y divide-[var(--border-hairline)]">
+                {topFolders.map((f) => (
+                  <div key={f.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                    <div className="min-w-0">
+                      <div className="text-[13px] font-medium text-[var(--text-primary)] truncate">{f.name}</div>
+                      <div className="font-mono text-[11px] text-[var(--text-tertiary)] truncate">{f.path}</div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className="font-mono text-xs font-medium tabular-nums text-[var(--text-primary)]">
+                        {formatBytes(f.sizeBytes)}
+                      </div>
+                      <div className="font-mono text-[11px] text-[var(--text-tertiary)] tabular-nums">
+                        {formatNumber(f.itemCount)} items
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+
+            <Card className="lg:col-span-5 space-y-3">
+              <div className="font-mono-label">QUICK CLEANUP</div>
+              <div className="divide-y divide-[var(--border-hairline)]">
+                {cleanupLinks.map((item) => (
+                  <Link key={item.to} to={item.to} className="group flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div className="w-8 h-8 rounded-[var(--radius-control)] bg-[var(--bg-surface-hover)] border border-[var(--border-hairline)] flex items-center justify-center shrink-0 text-[var(--text-secondary)] group-hover:text-[var(--text-primary)] transition-colors">
+                        <item.Icon size={15} />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[13px] font-semibold text-[var(--text-primary)] group-hover:underline">{item.title}</div>
+                        <div className="text-xs text-[var(--text-secondary)]">{item.description}</div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="font-mono text-xs font-medium tabular-nums text-[var(--text-primary)]">
+                        {formatBytes(item.bytes)}
+                      </span>
+                      <ChevronRight
+                        size={14}
+                        className="text-[var(--text-tertiary)] group-hover:text-[var(--text-primary)] transition-colors"
+                      />
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </Card>
+          </div>
+        </div>
+      </PageStateBoundary>
+    </div>
   );
 }
 
@@ -241,7 +491,7 @@ export function DriveDetailPage() {
 }
 
 export function AnalyzerPage() {
-  const [view, setView] = useState<'tree' | 'treemap' | 'top'>('tree');
+  const [view, setView] = useState<'tree' | 'treemap' | 'top'>('treemap');
   const [tree, setTree] = useState<FolderSummary | null>(null);
   const [files, setFiles] = useState<AnalyzedFileRow[]>([]);
   const [typeFilter, setTypeFilter] = useState<string>('All');
@@ -315,14 +565,14 @@ export function AnalyzerPage() {
               </Select>
               <label className="flex items-center gap-2 text-xs text-[var(--text-secondary)] px-2">
                 <span className="font-mono whitespace-nowrap">≥ {minSizeMB} MB</span>
-                <input
-                  type="range"
+                <GlassRange
                   min={0}
                   max={1000}
                   step={50}
                   value={minSizeMB}
-                  onChange={(e) => setMinSizeMB(Number(e.target.value))}
-                  className="w-20 accent-[var(--accent-primary)] cursor-pointer"
+                  onChange={setMinSizeMB}
+                  className="w-20"
+                  aria-label="Minimum file size in megabytes"
                 />
               </label>
             </div>
@@ -504,7 +754,7 @@ export function CleanupLandingPage() {
             />
           </Card>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="flex flex-col gap-3">
             <NavCard icon={<Trash2 size={18} />} title="Junk categories" description="Windows temp, update cache, browsers, thumbnails" summary="9.9 GB" to="/storage/cleanup/junk" />
             <NavCard icon={<Copy size={18} />} title="Duplicates" description="Exact SHA-256 matches across drives" summary="2.0 GB" to="/storage/cleanup/duplicates" />
             <NavCard icon={<FileArchive size={18} />} title="Large files" description="Files exceeding 500 MB sorted by size" summary="14 files" to="/storage/cleanup/large" />
@@ -915,7 +1165,7 @@ export function ForecastPage() {
           <Card className="space-y-3">
             <div className="flex items-center justify-between">
               <span className="font-mono-label">USED SPACE & PROJECTION (C:)</span>
-              <Pill tone="warning">Full in about 7 weeks</Pill>
+              <span className="font-mono-label">Full in about 7 weeks</span>
             </div>
             <TrendLineChart data={chartData} limitValue={237} limitLabel="237 GB limit" unit="GB" height={220} />
           </Card>
