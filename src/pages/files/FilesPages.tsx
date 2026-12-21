@@ -108,8 +108,8 @@ export function FileSearchPage() {
     <div className="space-y-6">
       <PageHeader kicker="FILES" title="Search" subtitle="Search names, paths, and saved filter queries across indexed drives." />
       <PageStateBoundary>
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <Card className="lg:col-span-3 space-y-2">
+        <div className="flex flex-wrap items-start gap-4">
+          <Card className="w-full sm:w-[220px] sm:shrink-0 space-y-2 self-start sticky top-4 max-h-[calc(100vh-var(--titlebar-height)-var(--topbar-height)-32px)] overflow-y-auto">
             <div className="font-mono-label mb-2">SAVED SEARCHES</div>
             {saved.map((s) => (
               <button
@@ -123,7 +123,7 @@ export function FileSearchPage() {
               </button>
             ))}
           </Card>
-          <div className="lg:col-span-9 space-y-4">
+          <div className="flex-1 min-w-[240px] space-y-4">
             <Card padding="sm" className="flex flex-wrap items-center gap-2">
               <Input
                 value={query}

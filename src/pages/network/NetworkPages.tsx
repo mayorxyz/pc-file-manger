@@ -361,15 +361,36 @@ function PerAppMiniCard({
         <Sparkline data={item.series[period]} width={78} height={24} color="var(--series-1)" />
       </div>
       <div className="space-y-1">
-        <div className="h-1.5 w-full rounded-full overflow-hidden bg-[var(--bg-surface-hover)] flex">
-          <span
-            className={overLimit ? 'h-full bg-[var(--status-crit)]' : 'h-full bg-[var(--series-1)]'}
-            style={{ width: `${downPct}%` }}
-          />
-          <span
-            className={overLimit ? 'h-full bg-[var(--status-warn)]' : 'h-full bg-[var(--series-3)]'}
-            style={{ width: `${100 - downPct}%` }}
-          />
+        <div
+          className="grid gap-[3px] h-1.5"
+          style={{ gridTemplateColumns: 'repeat(24, minmax(0, 1fr))' }}
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={downPct}
+        >
+          {Array.from({ length: 24 }, (_, i) => {
+            const start = i / 24;
+            const end = (i + 1) / 24;
+            const downFill = Math.max(0, Math.min(end, downPct / 100) - start) * 24;
+            const upFill = Math.max(0, Math.min(end, 1) - Math.max(start, downPct / 100)) * 24;
+            return (
+              <span key={i} className="flex h-full overflow-hidden rounded-[2px] bg-[var(--bg-surface-active)]">
+                {downFill > 0 && (
+                  <span
+                    className={overLimit ? 'h-full bg-[var(--status-crit)]' : 'h-full bg-[var(--series-1)]'}
+                    style={{ width: `${downFill * 100}%` }}
+                  />
+                )}
+                {upFill > 0 && (
+                  <span
+                    className={overLimit ? 'h-full bg-[var(--status-warn)]' : 'h-full bg-[var(--series-3)]'}
+                    style={{ width: `${upFill * 100}%` }}
+                  />
+                )}
+              </span>
+            );
+          })}
         </div>
         <div className="flex items-center justify-between font-mono text-[10px] text-[var(--text-tertiary)] tabular-nums">
           <span>↓ {formatDataAmount(down)}</span>
@@ -1221,7 +1242,7 @@ export function DataBundlePage() {
                 <span className="font-mono-label">CYCLE USAGE · {bundle.billingPeriod}</span>
                 <span className="font-mono text-xs tabular-nums">{usedPct}% used</span>
               </div>
-              <ProgressBar value={usedPct} tone={usedPct >= bundle.warnThresholdPct ? 'warn' : 'default'} showMarkers />
+              <ProgressBar value={usedPct} tone={usedPct >= bundle.warnThresholdPct ? 'warn' : 'default'} segmented showMarkers />
             </Card>
           </div>
         )}
