@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { clamp } from '../lib/format';
-import { getDesktopApi } from '../lib/desktop';
+import { getDesktopApi, recordIpcError } from '../lib/desktop';
 import type { LiveMetricsSnapshot } from '../../electron/shared/apiContract';
 
 interface LiveMetricsState {
@@ -94,9 +94,13 @@ export const useTickerStore = create<LiveMetricsState>((set) => ({
       .then((res) => {
         if (res.ok && res.data) {
           useTickerStore.getState().applySnapshot(res.data);
+        } else if (!res.ok) {
+          recordIpcError(`metrics.getLatest: ${res.error || 'failed'}`);
         }
       })
-      .catch(() => undefined);
+      .catch((err) => {
+        recordIpcError(`metrics.getLatest: ${err instanceof Error ? err.message : String(err)}`);
+      });
   },
 }));
 
@@ -110,9 +114,13 @@ export function startLiveTicker() {
     .then((res) => {
       if (res.ok && res.data) {
         useTickerStore.getState().applySnapshot(res.data);
+      } else if (!res.ok) {
+        recordIpcError(`metrics.getLatest: ${res.error || 'failed'}`);
       }
     })
-    .catch(() => undefined);
+    .catch((err) => {
+      recordIpcError(`metrics.getLatest: ${err instanceof Error ? err.message : String(err)}`);
+    });
 
   unsubscribe = api.metrics.onUpdate((snapshot) => {
     useTickerStore.getState().applySnapshot(snapshot);

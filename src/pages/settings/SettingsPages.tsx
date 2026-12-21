@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Lock, Shield, Trash2, Sun, Moon, Monitor, Folder } from 'lucide-react';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { SectionLanding } from '../_shared/SectionLanding';
@@ -443,6 +444,7 @@ export function SettingsElevationPage() {
 /* ───────────────────────── About ───────────────────────── */
 
 export function SettingsAboutPage() {
+  const navigate = useNavigate();
   const [info, setInfo] = useState<SettingsAboutInfo | null>(null);
 
   useEffect(() => {
@@ -451,7 +453,7 @@ export function SettingsAboutPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader kicker="SETTINGS" title="About DiskPilot" subtitle="Front-end preview for the Tauri 2 desktop app" />
+      <PageHeader kicker="SETTINGS" title="About DiskPilot" subtitle="Electron desktop utility for files, disks, and live system telemetry" />
 
       <Card className="space-y-4">
         {info ? (
@@ -469,8 +471,8 @@ export function SettingsAboutPage() {
         ) : (
           <div className="py-8 text-center text-xs text-[var(--text-tertiary)]">Loading app info…</div>
         )}
-        <Button variant="secondary" size="sm" onClick={() => toast.success('Diagnostics bundle exported (simulated)')}>
-          Export diagnostics
+        <Button variant="primary" size="sm" onClick={() => navigate('/settings/diagnostics')}>
+          Open Diagnostics
         </Button>
       </Card>
     </div>

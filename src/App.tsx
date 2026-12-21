@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell';
 import { HomePage } from './pages/home/HomePage';
 import { KitPage } from './pages/kit/KitPage';
@@ -106,12 +106,16 @@ import {
   SettingsAboutPage,
 } from './pages/settings/SettingsPages';
 import { PersonalizationPage } from './pages/settings/personalization-ui/PersonalizationPage';
+import { DiagnosticsPage } from './pages/settings/DiagnosticsPage';
 import { WidgetsPage } from './pages/widgets/WidgetsPage';
 import { StandaloneWidgetPage } from './pages/widgets/StandaloneWidgetPage';
 
+const isFileProtocol = typeof window !== 'undefined' && window.location.protocol === 'file:';
+const Router = isFileProtocol ? HashRouter : BrowserRouter;
+
 export default function App() {
   return (
-    <BrowserRouter>
+    <Router>
       <Routes>
         <Route path="/widget/:id" element={<StandaloneWidgetPage />} />
         <Route
@@ -239,6 +243,7 @@ export default function App() {
           <Route path="/settings/notifications" element={<SettingsNotificationsPage />} />
           <Route path="/settings/elevation" element={<SettingsElevationPage />} />
           <Route path="/settings/about" element={<SettingsAboutPage />} />
+          <Route path="/settings/diagnostics" element={<DiagnosticsPage />} />
 
           <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
@@ -246,6 +251,6 @@ export default function App() {
           }
         />
       </Routes>
-    </BrowserRouter>
+    </Router>
   );
 }

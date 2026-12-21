@@ -48,15 +48,19 @@ export function HomePage() {
   const diskReadMBs = useTickerStore((s) => s.diskReadMBs);
   const netDownMbps = useTickerStore((s) => s.netDownMbps);
 
+  const [initialLoaded, setInitialLoaded] = useState(false);
+
   useEffect(() => {
-    storageApi.getStorage30Days().then(setDays);
-    storageApi.getLargestFolders().then(setFolders);
-    storageApi.getDrive('c').then(setDrive);
-    storageApi.getCleanupOverview().then(setCleanupOv);
-    networkApi.getDataBundle().then(setBundle);
-    sysinfoApi.getOverview().then(setOverview);
-    sysinfoApi.getBatteryInfo().then(setBattery);
-    automationApi.getAlerts().then((list) => setAlerts(list.slice(0, 3)));
+    Promise.allSettled([
+      storageApi.getStorage30Days().then(setDays),
+      storageApi.getLargestFolders().then(setFolders),
+      storageApi.getDrive('c').then(setDrive),
+      storageApi.getCleanupOverview().then(setCleanupOv),
+      networkApi.getDataBundle().then(setBundle),
+      sysinfoApi.getOverview().then(setOverview),
+      sysinfoApi.getBatteryInfo().then(setBattery),
+      automationApi.getAlerts().then((list) => setAlerts(list.slice(0, 3))),
+    ]).finally(() => setInitialLoaded(true));
   }, []);
 
   const batteryWh = battery ? (battery.fullChargeMWh / 1000).toFixed(1) : '';
@@ -82,7 +86,7 @@ export function HomePage() {
         subtitle="Disk capacity, current load, and items to review"
       />
 
-      <PageStateBoundary loading={!drive || !overview || !cleanupOv || !bundle || !battery}>
+      <PageStateBoundary loading={!initialLoaded}>
         <div className="space-y-6">
           {/* Row 1: Headline KPI tiles */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

@@ -132,10 +132,58 @@ const DEFAULTS: PersistedSchema = {
   screenTime: [],
 };
 
-export const store = new Store<PersistedSchema>({
-  name: 'diskpilot-data',
-  defaults: DEFAULTS,
-});
+function cloneDefault<K extends keyof PersistedSchema>(key: K): PersistedSchema[K] {
+  return JSON.parse(JSON.stringify(DEFAULTS[key])) as PersistedSchema[K];
+}
+
+let realStore: Store<PersistedSchema> | null = null;
+let storeInitAttempted = false;
+const memoryFallback: Partial<PersistedSchema> = {};
+
+function getStore(): Store<PersistedSchema> | null {
+  if (storeInitAttempted) return realStore;
+  storeInitAttempted = true;
+  try {
+    realStore = new Store<PersistedSchema>({
+      name: 'diskpilot-data',
+      defaults: DEFAULTS,
+    });
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    console.error('[store] Failed to initialize electron-store, using in-memory fallback:', msg);
+    realStore = null;
+  }
+  return realStore;
+}
+
+export const store = {
+  get<K extends keyof PersistedSchema>(key: K): PersistedSchema[K] {
+    const s = getStore();
+    if (s) {
+      try {
+        return s.get(key) as PersistedSchema[K];
+      } catch {
+        // fall through to memory fallback
+      }
+    }
+    if (key in memoryFallback) {
+      return memoryFallback[key] as PersistedSchema[K];
+    }
+    return cloneDefault(key);
+  },
+  set<K extends keyof PersistedSchema>(key: K, value: PersistedSchema[K]): void {
+    memoryFallback[key] = value;
+    const s = getStore();
+    if (s) {
+      try {
+        s.set(key, value);
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        console.error(`[store] Failed to persist key "${String(key)}":`, msg);
+      }
+    }
+  },
+};
 
 export function getAllSettings(): Record<string, unknown> {
   return { ...(store.get('settings') ?? DEFAULTS.settings) };

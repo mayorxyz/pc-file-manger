@@ -85,23 +85,31 @@ const BIOS_VENDOR_KEYS: BiosVendorKey[] = [
 
 export const sysinfoApi = {
   getOverview: (): Promise<SystemOverview> =>
-    invokeOr((api) => api.system.getOverview() as Promise<{ ok: boolean; data?: SystemOverview }>, EMPTY_OVERVIEW),
-  getBiosSettings: (): Promise<BiosSettingItem[]> =>
-    invokeOr((api) => api.system.getBios() as Promise<{ ok: boolean; data?: BiosSettingItem[] }>, []),
+    invokeOr((api) => api.system.getOverview() as Promise<{ ok: boolean; data?: SystemOverview }>, EMPTY_OVERVIEW, 'system.getOverview'),
+  getBiosSettings: async (): Promise<BiosSettingItem[]> => {
+    const res = await invokeOr(
+      (api) => api.system.getBios() as Promise<{ ok: boolean; data?: BiosSettingItem[] | { settings?: BiosSettingItem[] } }>,
+      [] as BiosSettingItem[],
+      'system.getBios',
+    );
+    if (Array.isArray(res)) return res;
+    if (res && Array.isArray(res.settings)) return res.settings;
+    return [];
+  },
   getBiosVendorKeys: (): Promise<BiosVendorKey[]> => Promise.resolve(BIOS_VENDOR_KEYS),
   getMemorySlots: (): Promise<MemorySlotInfo[]> =>
-    invokeOr((api) => api.system.getMemorySlots() as Promise<{ ok: boolean; data?: MemorySlotInfo[] }>, []),
+    invokeOr((api) => api.system.getMemorySlots() as Promise<{ ok: boolean; data?: MemorySlotInfo[] }>, [], 'system.getMemorySlots'),
   getBatteryInfo: (): Promise<BatteryInfo> =>
-    invokeOr((api) => api.system.getBatteryInfo() as Promise<{ ok: boolean; data?: BatteryInfo }>, EMPTY_BATTERY),
+    invokeOr((api) => api.system.getBatteryInfo() as Promise<{ ok: boolean; data?: BatteryInfo }>, EMPTY_BATTERY, 'system.getBatteryInfo'),
   getDisplays: (): Promise<DisplayDevice[]> =>
-    invokeOr((api) => api.system.getDisplays() as Promise<{ ok: boolean; data?: DisplayDevice[] }>, []),
+    invokeOr((api) => api.system.getDisplays() as Promise<{ ok: boolean; data?: DisplayDevice[] }>, [], 'system.getDisplays'),
   getUpgradeItems: (): Promise<UpgradeItem[]> =>
-    invokeOr((api) => api.system.getUpgradeItems() as Promise<{ ok: boolean; data?: UpgradeItem[] }>, []),
+    invokeOr((api) => api.system.getUpgradeItems() as Promise<{ ok: boolean; data?: UpgradeItem[] }>, [], 'system.getUpgradeItems'),
   getWin11Checks: (): Promise<Win11CheckItem[]> =>
-    invokeOr((api) => api.system.getWin11Checks() as Promise<{ ok: boolean; data?: Win11CheckItem[] }>, []),
+    invokeOr((api) => api.system.getWin11Checks() as Promise<{ ok: boolean; data?: Win11CheckItem[] }>, [], 'system.getWin11Checks'),
   getHardwareLog: (): Promise<HardwareLogEvent[]> =>
-    invokeOr((api) => api.system.getHardwareLog() as Promise<{ ok: boolean; data?: HardwareLogEvent[] }>, []),
+    invokeOr((api) => api.system.getHardwareLog() as Promise<{ ok: boolean; data?: HardwareLogEvent[] }>, [], 'system.getHardwareLog'),
   getDrivesHealth: (): Promise<DriveInfo[]> =>
-    invokeOr((api) => api.storage.getDrives() as Promise<{ ok: boolean; data?: DriveInfo[] }>, []),
-  rebootToFirmware: () => invokeStrict((api) => api.system.rebootToFirmware()),
+    invokeOr((api) => api.storage.getDrives() as Promise<{ ok: boolean; data?: DriveInfo[] }>, [], 'storage.getDrives'),
+  rebootToFirmware: () => invokeStrict((api) => api.system.rebootToFirmware(), 'system.rebootToFirmware'),
 };

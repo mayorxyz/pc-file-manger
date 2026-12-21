@@ -1,7 +1,6 @@
 import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
-import { TopBar } from './TopBar';
 import { CommandPalette } from './CommandPalette';
 import { DevStatePanel } from './DevStatePanel';
 import { ToastViewport } from '../ui/Toast';
@@ -14,8 +13,6 @@ import { startLiveTicker, stopLiveTicker } from '../../store/ticker';
 export function AppShell({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const setCommandPaletteOpen = useUiStore((s) => s.setCommandPaletteOpen);
-  const devPanelOpen = useUiStore((s) => s.devPanelOpen);
-  const setDevPanelOpen = useUiStore((s) => s.setDevPanelOpen);
   const theme = useSettingsStore((s) => s.theme);
   const density = useSettingsStore((s) => s.density);
   const accent = useSettingsStore((s) => s.accent);
@@ -41,7 +38,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         setCommandPaletteOpen(true);
       } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'd') {
         e.preventDefault();
-        setDevPanelOpen(!devPanelOpen);
+        navigate('/settings/diagnostics');
       } else if (e.altKey && e.key === 'ArrowLeft') {
         e.preventDefault();
         navigate(-1);
@@ -49,11 +46,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [setCommandPaletteOpen, setDevPanelOpen, devPanelOpen, navigate]);
+  }, [setCommandPaletteOpen, navigate]);
 
   return (
     <div className="h-screen w-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] overflow-hidden">
-      <TopBar />
       <div className="flex-1 flex min-h-0 overflow-hidden">
         <Sidebar />
         <main className="flex-1 overflow-y-auto px-6 pb-10 min-w-0">

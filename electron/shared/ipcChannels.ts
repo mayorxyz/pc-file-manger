@@ -5,6 +5,10 @@ export const IPC = {
   APP_IS_ELEVATED: 'app:isElevated',
   APP_REQUEST_ELEVATION: 'app:requestElevation',
   APP_SMOKE_PING: 'app:smokePing',
+  APP_DIAGNOSTICS: 'app:diagnostics',
+  APP_OPEN_LOG_FOLDER: 'app:openLogFolder',
+  APP_TOGGLE_DEVTOOLS: 'app:toggleDevTools',
+  PRELOAD_READY: 'preload:ready',
 
   // Live metrics push channel
   METRICS_UPDATE: 'metrics:update',

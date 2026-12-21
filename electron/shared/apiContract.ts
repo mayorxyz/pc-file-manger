@@ -91,6 +91,37 @@ export interface TransferProgressEvent {
   error?: string;
 }
 
+export interface HandlerPingResult {
+  channel: string;
+  ok: boolean;
+  ms: number;
+  summary?: string;
+  error?: string;
+}
+
+export interface DiagnosticsReport {
+  appName: string;
+  appVersion: string;
+  isPackaged: boolean;
+  platform: string;
+  arch: string;
+  electronVersion: string;
+  nodeVersion: string;
+  preloadPath: string;
+  preloadExists: boolean;
+  preloadLoaded: boolean;
+  preloadLoadedAt: string | null;
+  distIndexPath: string;
+  distIndexExists: boolean;
+  logFilePath: string | null;
+  logDir: string | null;
+  userDataPath: string;
+  registeredCount: number;
+  failedRegistrations: { channel: string; error: string }[];
+  lastError: { time: string; scope: string; message: string } | null;
+  handlers: HandlerPingResult[];
+}
+
 export interface DiskPilotDesktopApi {
   readonly isDesktop: true;
   readonly platform: string;
@@ -101,6 +132,9 @@ export interface DiskPilotDesktopApi {
     isElevated: () => Promise<ApiResult<boolean>>;
     requestElevation: () => Promise<ApiResult<boolean>>;
     smokePing: () => Promise<ApiResult<{ ok: true; timestamp: string }>>;
+    getDiagnostics: () => Promise<ApiResult<DiagnosticsReport>>;
+    openLogFolder: () => Promise<ApiResult<boolean>>;
+    toggleDevTools: () => Promise<ApiResult<boolean>>;
   };
 
   metrics: {

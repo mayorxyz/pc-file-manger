@@ -22,7 +22,7 @@ await build({
 
 await build({
   entryPoints: ['electron/main/preload.ts'],
-  outfile: path.join(outDir, 'preload.cjs'),
+  outfile: path.join(outDir, 'preload.js'),
   bundle: true,
   platform: 'node',
   format: 'cjs',

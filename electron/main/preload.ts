@@ -15,9 +15,14 @@ function subscribe<T>(channel: string, cb: (payload: T) => void): () => void {
   return () => ipcRenderer.removeListener(channel, listener);
 }
 
+const platform =
+  typeof process !== 'undefined' && typeof process.platform === 'string'
+    ? process.platform
+    : 'unknown';
+
 const api: DiskPilotDesktopApi = {
   isDesktop: true,
-  platform: process.platform,
+  platform,
 
   app: {
     getInfo: () => ipcRenderer.invoke(IPC.APP_INFO),
@@ -25,6 +30,9 @@ const api: DiskPilotDesktopApi = {
     isElevated: () => ipcRenderer.invoke(IPC.APP_IS_ELEVATED),
     requestElevation: () => ipcRenderer.invoke(IPC.APP_REQUEST_ELEVATION),
     smokePing: () => ipcRenderer.invoke(IPC.APP_SMOKE_PING),
+    getDiagnostics: () => ipcRenderer.invoke(IPC.APP_DIAGNOSTICS),
+    openLogFolder: () => ipcRenderer.invoke(IPC.APP_OPEN_LOG_FOLDER),
+    toggleDevTools: () => ipcRenderer.invoke(IPC.APP_TOGGLE_DEVTOOLS),
   },
 
   metrics: {
@@ -196,4 +204,28 @@ const api: DiskPilotDesktopApi = {
   },
 };
 
-contextBridge.exposeInMainWorld('api', api);
+const loadedAt = new Date().toISOString();
+
+try {
+  contextBridge.exposeInMainWorld('api', api);
+  contextBridge.exposeInMainWorld('__diskpilotPreload', {
+    loaded: true,
+    loadedAt,
+    platform,
+    error: null,
+  });
+  ipcRenderer.send(IPC.PRELOAD_READY, { loadedAt, platform });
+} catch (err) {
+  const message = err instanceof Error ? err.message : String(err);
+  console.error('[DiskPilot preload] Failed to expose window.api:', message);
+  try {
+    contextBridge.exposeInMainWorld('__diskpilotPreload', {
+      loaded: false,
+      loadedAt,
+      platform,
+      error: message,
+    });
+  } catch {
+    // Ignore secondary failure
+  }
+}
